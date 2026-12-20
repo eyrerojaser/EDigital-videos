@@ -155,6 +155,13 @@ button, select { font: inherit; color: inherit; }
 .exp-main.flash { animation: expFlash 1.2s ease 2; }
 @keyframes expFlash { 50% { box-shadow: 0 0 0 6px rgba(201, 67, 126, .28); } }
 .exp-main #expDo, .exp-main #expDownload { width: 100%; margin-top: 4px; }
+.exp-main #expWhat { display: grid; grid-template-columns: 1fr 1fr; margin: 2px 0 8px; }
+.exp-part { margin: 0 0 8px; padding: 8px 10px; border: 1px dashed #E0353A; border-radius: 10px; display: flex; flex-direction: column; gap: 6px; }
+.exp-part .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 0; }
+.exp-part .btn-row .btn { white-space: normal; }
+.exp-part .tip { margin: 0; }
+.ed-tl .part-out { position: absolute; top: 20px; height: 52px; background: rgba(20,12,16,.62); pointer-events: none; z-index: 2; }
+.ed-tl .sel.part-sel { background: transparent; border: 3px solid #E0353A; border-radius: 6px; box-shadow: 0 0 0 2px #fff inset; }
 .cel-box { margin: 10px 0 4px; border: 2px solid var(--accent, #C9437E); }
 .cel-box.flash { animation: expFlash 1.2s ease 2; }
 .cl-send { margin-top: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); display: flex; flex-direction: column; gap: 4px; }
@@ -1211,6 +1218,13 @@ kbd { font: 500 .8em var(--mono); border: 1px solid var(--line); border-bottom-w
         <div class="voice-card exp-main" id="expMain" style="margin:0 0 10px">
           <b>⬇ Tu video final</b>
         <p class="tip" id="expInfo"></p>
+          <div class="seg" id="expWhat" role="group" aria-label="Qué quieres descargar"><button data-v="all" aria-pressed="true">Todo el video</button><button data-v="part">✂ Solo una parte</button></div>
+          <div class="exp-part" id="expPart" hidden>
+            <p class="tip">Lleva el cursor rojo a donde quieres que <b>empiece</b> y toca «Empieza aquí». Luego llévalo a donde quieres que <b>termine</b> y toca «Termina aquí».</p>
+            <div class="btn-row"><button class="btn sm" id="expA">📍 Empieza aquí</button><button class="btn sm" id="expB">📍 Termina aquí</button></div>
+            <div class="btn-row"><button class="btn sm" id="expUseSel">Usar la parte elegida</button><button class="btn sm" id="expPlayPart">▶ Ver esa parte</button></div>
+            <p class="tip" id="expPartTxt"></p>
+          </div>
           <button class="btn primary" id="expDo">Crear video final</button>
           <div id="expRun" hidden>
             <div class="progress"><i id="expBar"></i></div>
@@ -1504,6 +1518,20 @@ window.EDV_openClass = (() => {
     catch (e) { if (e.name === "NotAllowedError") throw e; return navigator.mediaDevices.getUserMedia({ video: vid(facing), audio: false }); }
   }
   // Llama a la computadora con lo que se va a mostrar (la cámara o la pantalla)
+  // Pantalla del teléfono: mantener el tamaño completo y darle más calidad a la conexión (si no, el teléfono la manda chiquita y borrosa)
+  async function sharpen(pc) {
+    for (const snd of pc.getSenders()) {
+      if (!snd.track || snd.track.kind !== "video") continue;
+      try {
+        const prm = snd.getParameters();
+        if (!prm.encodings || !prm.encodings.length) prm.encodings = [{}];
+        prm.encodings[0].maxBitrate = 4000000;
+        prm.encodings[0].scaleResolutionDownBy = 1;
+        prm.degradationPreference = "maintain-resolution";
+        await snd.setParameters(prm);
+      } catch {}
+    }
+  }
   function dial(kind, stream) {
     if (call) { send({ type: "switching" }); const old = call; call = null; try { old.close(); } catch {} }
     const c = peer.call(id, stream, { metadata: { kind } });
@@ -1514,6 +1542,7 @@ window.EDV_openClass = (() => {
       const st = pc.connectionState || pc.iceConnectionState;
       if (st === "connected" || st === "completed") {
         tries = 0; $("pcBadge").hidden = false;
+        if (kind === "screen") sharpen(pc);
         say(kind === "screen" ? "Mostrando tu pantalla ✓ Abre tus apps: la computadora ve todo." : "Conectada ✓ Tu computadora ya ve tu cámara.", true);
       }
       if (st === "failed" || st === "closed") lost(c);
@@ -1631,9 +1660,12 @@ window.EDV_openClass = (() => {
     if (scrStream) { stopScreen(true); say("Dejaste de mostrar tu pantalla."); if (call) { const old = call; call = null; try { old.close(); } catch {} } return; }
     try {
       let s;
-      try { s = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 30 } }, audio: true }); }
+      // se pide la pantalla a su tamaño real (nítida), no achicada
+      try { s = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 30 }, width: { ideal: 1920 }, height: { ideal: 1920 } }, audio: true }); }
       catch (e) { if (e.name === "NotAllowedError" || e.name === "AbortError") throw e; s = await navigator.mediaDevices.getDisplayMedia({ video: true }); }
       scrStream = s;
+      // «detalle»: se cuida que las letras se vean nítidas en vez de bajar la calidad
+      try { s.getVideoTracks()[0].contentHint = "detail"; } catch {}
       // la cámara del teléfono se apaga mientras muestras la pantalla: así el teléfono va más ligero y la imagen no se traba
       if (camStream) { camStream.getTracks().forEach((t) => t.stop()); camStream = null; }
       s.getVideoTracks()[0].addEventListener("ended", () => { stopScreen(true); say("Se dejó de mostrar tu pantalla. Toca «Mostrar mi pantalla» para seguir."); });
@@ -1958,6 +1990,9 @@ window.EDV_openClass = (() => {
     connectScreenAudio();
     screenSurface = "phone"; screenMuted = false;
     $("screenName").textContent = `📱 Pantalla del teléfono${st.getAudioTracks().length ? " · con sonido" : ""}`;
+    // se muestra con qué tamaño llega (sirve para saber si la conexión la está achicando)
+    const showSize = () => { if (phone.screen !== st) return; const w = screenVideo.videoWidth, h = screenVideo.videoHeight; if (w && h) $("screenName").textContent = `📱 Pantalla del teléfono · ${w}×${h}${st.getAudioTracks().length ? " · con sonido" : ""}${Math.max(w, h) < 900 ? " · llega pequeña (revisa el wifi)" : ""}`; };
+    screenVideo.addEventListener("resize", showSize); setTimeout(showSize, 1500);
     $("btnScreen").textContent = "Cambiar";
     screenHint("Lo que hagas en tu teléfono se ve aquí en vivo. Para que se vea grande, usa el formato Vertical o la escena «Lado a lado».");
     // la pantalla del teléfono es alta y angosta: en horizontal se vería chiquita entre franjas negras
@@ -4339,7 +4374,7 @@ window.EDV_openClass = (() => {
     ed.playing = true; updatePlayBtn();
     await edVideo.play().catch(() => {});
   }
-  function pause() { ed.playing = false; edVideo.pause(); edScr.pause(); edCam.pause(); if (!musicEl.paused) musicEl.pause(); updatePlayBtn(); }
+  function pause() { part.stopAt = null; ed.playing = false; edVideo.pause(); edScr.pause(); edCam.pause(); if (!musicEl.paused) musicEl.pause(); updatePlayBtn(); }
   async function advance() {
     const i = segs.indexOf(ed.seg), next = segs[i + 1];
     if (!next && outroLen() > 0) { edVideo.pause(); ed.t = vidTotal; ed.outroMode = true; ed.outroAt = performance.now(); drawEditor(); return; }
@@ -4373,6 +4408,10 @@ window.EDV_openClass = (() => {
     } else if (ed.playing && !ed.busy && ed.seg && ed.curClip === ed.seg.clip) {
       const s = ed.seg, ct = edVideo.currentTime;
       ed.t = s.o + (ct - s.a) / s.sp;
+      if (part.stopAt != null && !ed.exporting) {
+        if (ed.t > part.stopAt + 0.4) part.stopAt = null;
+        else if (ed.t >= part.stopAt - 0.02) { part.stopAt = null; pause(); drawEditor(); updateTimeUI(); return; }
+      }
       if (ed.exporting && exp.range && ed.t >= exp.range.b - 0.02) { if (outroLen()) seekOut(vidTotal); else endReached(); drawEditor(); updateExportUI(); return; }
       if (ct >= s.b - 0.035 * s.sp || edVideo.ended) advance();
     }
@@ -4919,6 +4958,7 @@ window.EDV_openClass = (() => {
     $("edPlay").setAttribute("aria-label", ed.playing ? "Pausar" : "Reproducir");
   }
   // ---------- Línea de tiempo con miniaturas ----------
+  const part = { on: false, a: 0, b: 0, stopAt: null }; // descargar solo una parte (ver Exportar)
   const tls = { zoom: 1, pps: 1, sel: null, trim: null, item: null, scrub: false, pv: null, pvBusy: false };
   const tlScroll = $("edTlScroll"), tlIn = $("edTl"), film = $("edFilm"), fctx = film.getContext("2d");
   const FILM_H = 52;
@@ -5079,6 +5119,15 @@ window.EDV_openClass = (() => {
     if (ed.tab === "cut" && ed.cutA && ed.cutB && ed.cutA.clip === ed.cutB.clip) {
       const a = toOut(ed.cutA.clip, Math.min(ed.cutA.ct, ed.cutB.ct)), b = toOut(ed.cutA.clip, Math.max(ed.cutA.ct, ed.cutB.ct));
       if (a != null && b != null) tlIn.append(h("div", { class: "sel", style: `left:${px(a)};width:${px(b - a)}` }));
+    }
+    if (ed.tab === "export" && part.on) {
+      const r = partRange();
+      if (r.d > 0) {
+        // lo que NO se descarga queda oscuro; la parte que sí, enmarcada en rojo
+        if (r.a > 0) tlIn.append(h("div", { class: "part-out", style: `left:0;width:${px(r.a)}` }));
+        tlIn.append(h("div", { class: "out-after part-out", style: `left:${px(r.b)};width:${px(total - r.b)}` }));
+        tlIn.append(h("div", { class: "sel part-sel", style: `left:${px(r.a)};width:${px(r.d)}` }));
+      }
     }
     tlIn.append(h("div", { class: "head" }));
     drawFilm(); updateTimeUI(); updateTlTools();
@@ -6171,14 +6220,42 @@ window.EDV_openClass = (() => {
 
   // ---------- Exportar ----------
   const exp = { rec: null, chunks: [], finish: null, cancel: false, range: null };
+  // Descargar solo una parte: se marca con el cursor rojo dónde empieza y dónde termina
+  function partRange() {
+    const a = clamp(Math.min(part.a, part.b), 0, vidTotal), b = clamp(Math.max(part.a, part.b), 0, vidTotal);
+    return { a, b, d: b - a };
+  }
+  const partOk = () => part.on && partRange().d >= 0.5;
   function renderExport() {
     $("expInfo").textContent = total
       ? `Duración: ${fmtT(total)} · ${ed.W}×${ed.H} · ${ed.clips.length} video${ed.clips.length === 1 ? "" : "s"}${ed.capShow && allCaps().length ? " · con subtítulos" : ""}`
       : "Agrega al menos un video.";
-    $("expDo").disabled = !total || ed.exporting;
+    document.querySelectorAll("#expWhat button").forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.v === "part") === part.on)));
+    $("expPart").hidden = !part.on;
+    if (part.on) {
+      const r = partRange();
+      $("expA").textContent = `📍 Empieza aquí · ${fmtT(r.a)}`;
+      $("expB").textContent = `📍 Termina aquí · ${fmtT(r.b)}`;
+      $("expUseSel").disabled = ed.exporting;
+      $("expPlayPart").disabled = r.d < 0.5 || ed.exporting;
+      $("expPartTxt").textContent = r.d >= 0.5
+        ? `Se descargará solo de ${fmtT(r.a)} a ${fmtT(r.b)} (${fmtT(r.d)}). Lo marcado en rojo en la línea de tiempo.`
+        : "Todavía no has marcado la parte: el inicio y el final están en el mismo lugar.";
+      $("expDo").textContent = "Crear video de esa parte";
+    } else $("expDo").textContent = "Crear video final";
+    $("expDo").disabled = !total || ed.exporting || (part.on && !partOk());
     $("expSrt").hidden = !allCaps().length;
   }
   function updateExportUI() {
+    if (exp.range && exp.range.part) {
+      const r = exp.range, len = r.b - r.a + outroLen();
+      const done = ed.outroMode ? r.b - r.a + (ed.t - vidTotal) : ed.t - r.a;
+      const p = clamp(done / len, 0, 1);
+      $("expBar").style.width = (p * 100).toFixed(1) + "%";
+      $("expTxt").textContent = `Creando el video de esa parte… ${Math.round(p * 100)}% (${fmtT(clamp(done, 0, len))} de ${fmtT(len)})`;
+      $("edTime").textContent = `${fmtT(ed.t)} / ${fmtT(total)}`;
+      return;
+    }
     if (exp.range) {
       const r = exp.range, len = r.b - r.a + outroLen();
       const done = ed.outroMode ? r.b - r.a + (ed.t - vidTotal) : ed.t - r.a;
@@ -6194,9 +6271,13 @@ window.EDV_openClass = (() => {
   }
   async function exportVideo() {
     if (!total || ed.exporting) return;
-    pause(); ensureEdAudio();
+    if (part.on && !partOk()) { notify("Marca primero dónde empieza y dónde termina la parte."); return; }
+    const PR = part.on ? partRange() : null;
+    const outLen = PR ? PR.d + outroLen() : total;
+    pause(); ensureEdAudio(); part.stopAt = null;
     await loadUsedFonts();
     ed.exporting = true; exp.cancel = false; ed.sel = null;
+    exp.range = PR ? { a: PR.a, b: PR.b, part: true } : null;
     $("expDo").hidden = true; $("expRun").hidden = false; $("expDone").hidden = true;
     $("edStatus").textContent = "Creando el video final…";
     edGain.gain.value = 0;
@@ -6210,7 +6291,7 @@ window.EDV_openClass = (() => {
     exp.chunks = [];
     exp.rec.ondataavailable = (e) => { if (e.data && e.data.size) exp.chunks.push(e.data); };
     const stopped = new Promise((r) => (exp.rec.onstop = r));
-    await seekOut(0);
+    await seekOut(PR ? PR.a : 0);
     drawEditor();
     const finished = new Promise((r) => (exp.finish = r));
     exp.rec.start(1000);
@@ -6220,27 +6301,60 @@ window.EDV_openClass = (() => {
     if (exp.rec.state !== "inactive") exp.rec.stop();
     await stopped;
     track.stop();
+    exp.range = null; exp.finish = null;
     edGain.gain.value = 1;
     ed.exporting = false; ed.playing = false; updatePlayBtn();
     sizeEdCanvas();
     $("edStatus").textContent = "";
-    if (exp.cancel) { exp.rec = null; resetExportUI(); seekOut(0); return; }
+    if (exp.cancel) { exp.rec = null; resetExportUI(); seekOut(PR ? PR.a : 0); return; }
     const type = exp.rec.mimeType || mime || "video/webm";
     exp.rec = null;
     if (ed.exportUrl) URL.revokeObjectURL(ed.exportUrl);
-    ed.exportBlob = new Blob(exp.chunks, { type }); exportStamp = "";
+    ed.exportBlob = new Blob(exp.chunks, { type }); exportStamp = ""; ed.exportPart = !!PR; ed.exportLen = outLen;
     ed.exportExt = type.includes("mp4") ? "mp4" : "webm";
     ed.exportUrl = URL.createObjectURL(ed.exportBlob);
     ed.exportedSaved = false; ed.dirty = false;
     $("expRun").hidden = true; $("expDo").hidden = false; $("expDone").hidden = false;
     try { $("expMain").scrollIntoView({ behavior: "smooth", block: "nearest" }); } catch {}
-    $("expDoneTxt").textContent = `Tu video está listo: ${fmtT(total)} · ${(ed.exportBlob.size / 1048576).toFixed(1)} MB · ${ed.exportExt.toUpperCase()}${ed.H > ed.W ? " · vertical" : " · horizontal"}.`;
-    renderShare($("shareExp"), () => ({ blob: ed.exportBlob, name: exportName(), vertical: ed.H > ed.W, duration: total, onSaved: () => { ed.exportedSaved = true; } }));
+    $("expDoneTxt").textContent = `${PR ? `Tu parte está lista (de ${fmtT(PR.a)} a ${fmtT(PR.b)})` : "Tu video está listo"}: ${fmtT(outLen)} · ${(ed.exportBlob.size / 1048576).toFixed(1)} MB · ${ed.exportExt.toUpperCase()}${ed.H > ed.W ? " · vertical" : " · horizontal"}.`;
+    renderShare($("shareExp"), () => ({ blob: ed.exportBlob, name: exportName(), vertical: ed.H > ed.W, duration: outLen, onSaved: () => { ed.exportedSaved = true; } }));
     renderExport();
-    seekOut(0);
+    seekOut(PR ? PR.a : 0);
   }
   function resetExportUI() { $("expRun").hidden = true; $("expDo").hidden = false; renderExport(); }
   $("expDo").onclick = exportVideo;
+  document.querySelectorAll("#expWhat button").forEach((b) => b.addEventListener("click", () => {
+    if (ed.exporting) return;
+    part.on = b.dataset.v === "part";
+    if (part.on && partRange().d < 0.5) {
+      // para empezar: la parte elegida en la línea de tiempo, o desde el cursor rojo hasta el final
+      const s = selSeg();
+      if (s) { part.a = s.o; part.b = s.o + s.d; }
+      else { part.a = Math.min(ed.t, vidTotal); part.b = vidTotal; if (vidTotal - part.a < 0.5) part.a = 0; }
+    }
+    partChanged();
+  }));
+  // si cambias qué parte quieres, el video que ya estaba creado deja de valer
+  function partChanged() { $("expDone").hidden = true; renderExport(); renderTimeline(); }
+  $("expA").onclick = () => {
+    if (ed.outroMode || ed.t > vidTotal) { notify("Lleva el cursor rojo a un momento del video (no del cierre)."); return; }
+    part.a = ed.t; if (part.b <= part.a + 0.3) part.b = vidTotal;
+    partChanged();
+  };
+  $("expB").onclick = () => {
+    if (ed.outroMode || ed.t > vidTotal) { notify("Lleva el cursor rojo a un momento del video (no del cierre)."); return; }
+    part.b = ed.t; if (part.b <= part.a + 0.3) { notify("El final quedó antes del inicio. Marca otra vez «Empieza aquí» o lleva el cursor más adelante."); }
+    partChanged();
+  };
+  $("expUseSel").onclick = () => {
+    const s = selSeg(); if (!s) { notify("Toca primero una parte en la línea de tiempo."); return; }
+    part.a = s.o; part.b = s.o + s.d; partChanged();
+  };
+  $("expPlayPart").onclick = async () => {
+    const r = partRange(); if (r.d < 0.5 || ed.exporting) return;
+    pause(); await seekOut(r.a); part.stopAt = r.b;
+    ed.playing = true; updatePlayBtn(); await edVideo.play().catch(() => {});
+  };
   $("expCancel").onclick = () => { exp.cancel = true; endReached(); };
   $("expDownload").onclick = () => {
     if (!ed.exportBlob) return;
@@ -6352,7 +6466,7 @@ window.EDV_openClass = (() => {
   $("reelsDo").onclick = exportReels;
   $("reelsCancel").onclick = () => { exp.cancel = true; endReached(); };
 
-  function exportName() { if (!exportStamp) exportStamp = stamp(); return `edigital-editado-${exportStamp}${ed.H > ed.W ? "-vertical" : ""}.${ed.exportExt}`; }
+  function exportName() { if (!exportStamp) exportStamp = stamp(); return `edigital-editado-${exportStamp}${ed.exportPart ? "-parte" : ""}${ed.H > ed.W ? "-vertical" : ""}.${ed.exportExt}`; }
 
   // ---------- Compartir en redes ----------
   // Las redes no dejan que una página publique en tu cuenta sin una app aprobada por ellas y un servidor.
