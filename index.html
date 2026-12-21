@@ -6488,7 +6488,30 @@ window.EDV_openClass = (() => {
     return { im, x: it.x * W - w / 2, y: it.y * H - hh / 2, w, h: hh };
   }
   // Marcos para fotos y videos pequeños
-  const FRAMES = [["none", "Sin marco"], ["round", "Redondeado"], ["polaroid", "📷 Polaroid"], ["phone", "📱 Teléfono"], ["gold", "✨ Dorado"], ["white", "Borde blanco"]];
+  const FRAMES = [["none", "Sin marco"], ["round", "Redondeado"], ["polaroid", "📷 Polaroid"], ["phone", "📱 Teléfono"], ["gold", "✨ Dorado"], ["white", "Borde blanco"], ["post", "▢ Publicación"], ["story", "▯ Historia"]];
+  const igUser = (it) => ((it.user ?? (ed.outro && ed.outro.handle) ?? "") || "@tuusuario").trim();
+  // íconos sencillos dibujados a mano (corazón, globito, avioncito, guardar)
+  function igIcons(c, x, y, s, col) {
+    c.save(); c.strokeStyle = col; c.lineWidth = Math.max(1.2, s * 0.09); c.lineJoin = "round"; c.lineCap = "round";
+    c.beginPath(); // corazón
+    c.moveTo(x + s * 0.5, y + s * 0.88);
+    c.bezierCurveTo(x - s * 0.15, y + s * 0.4, x + s * 0.1, y - s * 0.05, x + s * 0.5, y + s * 0.25);
+    c.bezierCurveTo(x + s * 0.9, y - s * 0.05, x + s * 1.15, y + s * 0.4, x + s * 0.5, y + s * 0.88); c.stroke();
+    const x2 = x + s * 1.6; c.beginPath(); c.arc(x2 + s * 0.5, y + s * 0.48, s * 0.42, Math.PI * 0.75, Math.PI * 2.55); c.lineTo(x2 + s * 0.08, y + s * 0.92); c.closePath(); c.stroke();
+    const x3 = x + s * 3.2; c.beginPath(); c.moveTo(x3, y + s * 0.1); c.lineTo(x3 + s, y + s * 0.1); c.lineTo(x3 + s * 0.45, y + s * 0.95); c.lineTo(x3 + s * 0.38, y + s * 0.45); c.closePath(); c.moveTo(x3 + s * 0.38, y + s * 0.45); c.lineTo(x3 + s, y + s * 0.1); c.stroke();
+    c.restore();
+  }
+  function igBookmark(c, x, y, s, col) { c.save(); c.strokeStyle = col; c.lineWidth = Math.max(1.2, s * 0.09); c.lineJoin = "round"; c.beginPath(); c.moveTo(x + s * 0.15, y + s * 0.95); c.lineTo(x + s * 0.15, y + s * 0.05); c.lineTo(x + s * 0.85, y + s * 0.05); c.lineTo(x + s * 0.85, y + s * 0.95); c.lineTo(x + s * 0.5, y + s * 0.68); c.closePath(); c.stroke(); c.restore(); }
+  function igAvatar(c, cx, cy, rad) {
+    c.save();
+    const g = c.createLinearGradient(cx - rad, cy + rad, cx + rad, cy - rad); g.addColorStop(0, "#F0A6C6"); g.addColorStop(1, "#C9437E");
+    c.fillStyle = g; c.beginPath(); c.arc(cx, cy, rad, 0, Math.PI * 2); c.fill();
+    c.fillStyle = "#fff"; c.beginPath(); c.arc(cx, cy, rad * 0.84, 0, Math.PI * 2); c.fill();
+    c.beginPath(); c.arc(cx, cy, rad * 0.74, 0, Math.PI * 2); c.clip();
+    if (brandImg) { const k = Math.max(rad * 1.5 / brandImg.width, rad * 1.5 / brandImg.height); c.fillStyle = "#141013"; c.fillRect(cx - rad, cy - rad, rad * 2, rad * 2); c.drawImage(brandImg, cx - brandImg.width * k / 2, cy - brandImg.height * k / 2, brandImg.width * k, brandImg.height * k); }
+    else { c.fillStyle = "#E9A9C3"; c.fillRect(cx - rad, cy - rad, rad * 2, rad * 2); }
+    c.restore();
+  }
   const marcoOf = (it) => (it.full ? "none" : it.frame || (it.round ? "round" : "none"));
   function drawMarco(c, it, r, base) {
     const f = marcoOf(it), w = r.w;
@@ -6515,11 +6538,52 @@ window.EDV_openClass = (() => {
       c.fillStyle = "#D9B98C"; c.fillRect(r.x - p, r.y - p, w + p * 2, r.h + p * 2);
       c.shadowColor = "transparent";
       c.strokeStyle = "#FFF6E6"; c.lineWidth = Math.max(1, p * 0.18); c.strokeRect(r.x - p * 0.5, r.y - p * 0.5, w + p, r.h + p);
+    } else if (f === "post") {
+      // como una publicación: tu nombre arriba, los íconos y tu texto abajo
+      const hd = w * 0.13, ft = w * (it.cap && it.cap.trim() ? 0.2 : 0.13);
+      c.fillStyle = "#FFFFFF"; roundRect(c, r.x, r.y - hd, w, r.h + hd + ft, w * 0.025); c.fill();
+      c.shadowColor = "transparent";
+      igAvatar(c, r.x + hd * 0.5, r.y - hd * 0.5, hd * 0.32);
+      c.fillStyle = "#141013"; c.textBaseline = "middle"; c.textAlign = "left";
+      c.font = `700 ${hd * 0.3}px "IBM Plex Sans", "Segoe UI", sans-serif`;
+      c.fillText(igUser(it).replace(/^@/, ""), r.x + hd * 0.95, r.y - hd * 0.5);
+      c.textAlign = "right"; c.fillText("•••", r.x + w - hd * 0.3, r.y - hd * 0.52);
+      const s2 = w * 0.055, iy = r.y + r.h + w * 0.035;
+      igIcons(c, r.x + w * 0.035, iy, s2, "#141013"); igBookmark(c, r.x + w - w * 0.035 - s2, iy, s2, "#141013");
+      const cap = (it.cap || "").trim();
+      if (cap) {
+        c.textAlign = "left"; c.font = `500 ${w * 0.038}px "IBM Plex Sans", "Segoe UI", sans-serif`;
+        let line = cap; while (line.length > 3 && c.measureText(line).width > w * 0.92) line = line.slice(0, -2);
+        if (line !== cap) line = line.slice(0, -1) + "…";
+        c.fillText(line, r.x + w * 0.035, r.y + r.h + w * 0.155);
+      }
+    } else if (f === "story") {
+      // como una historia: barrita arriba, tu nombre y una cajita para responder abajo
+      const p = w * 0.02;
+      c.fillStyle = "#141013"; roundRect(c, r.x - p, r.y - p, w + p * 2, r.h + p * 2, w * 0.05); c.fill();
+      c.shadowColor = "transparent";
     } else if (f === "white") {
       const p = w * 0.025;
       c.fillStyle = "#FFFFFF"; roundRect(c, r.x - p, r.y - p, w + p * 2, r.h + p * 2, base * 0.016); c.fill();
     }
     c.restore();
+  }
+  function drawStoryUi(c, it, r) {
+    const w = r.w, u = w * 0.045;
+    const g = c.createLinearGradient(0, r.y, 0, r.y + w * 0.3); g.addColorStop(0, "rgba(0,0,0,.45)"); g.addColorStop(1, "rgba(0,0,0,0)");
+    c.fillStyle = g; c.fillRect(r.x, r.y, w, w * 0.3);
+    // barrita de avance (se llena mientras dura)
+    const prog = clamp((ed.t - (toOut(clipById(it.clipId), it.start) ?? 0)) / Math.max(0.1, it.end - it.start), 0, 1);
+    c.fillStyle = "rgba(255,255,255,.45)"; roundRect(c, r.x + u * 0.6, r.y + u * 0.6, w - u * 1.2, Math.max(2, u * 0.12), u * 0.06); c.fill();
+    c.fillStyle = "#fff"; roundRect(c, r.x + u * 0.6, r.y + u * 0.6, (w - u * 1.2) * prog, Math.max(2, u * 0.12), u * 0.06); c.fill();
+    igAvatar(c, r.x + u * 1.5, r.y + u * 2, u * 0.75);
+    c.fillStyle = "#fff"; c.textAlign = "left"; c.textBaseline = "middle"; c.font = `700 ${u * 0.7}px "IBM Plex Sans", "Segoe UI", sans-serif`;
+    c.fillText(igUser(it).replace(/^@/, ""), r.x + u * 2.6, r.y + u * 2);
+    const by = r.y + r.h - u * 2.2;
+    c.strokeStyle = "rgba(255,255,255,.85)"; c.lineWidth = Math.max(1, u * 0.06); roundRect(c, r.x + u * 0.6, by, w - u * 3.2, u * 1.4, u * 0.7); c.stroke();
+    c.fillStyle = "rgba(255,255,255,.9)"; c.font = `500 ${u * 0.55}px "IBM Plex Sans", "Segoe UI", sans-serif`;
+    c.fillText((it.cap || "").trim() || "Enviar mensaje", r.x + u * 1.2, by + u * 0.7);
+    igIcons(c, r.x + w - u * 2.25, by + u * 0.25, u * 0.9, "#fff");
   }
   function drawPhoto(c, it, W, H, a, A) {
     const r = photoRect(it, W, H); if (!r) return;
@@ -6530,7 +6594,10 @@ window.EDV_openClass = (() => {
       drawMarco(c, it, r, base);
       if (fr === "phone") { roundRect(c, r.x, r.y, r.w, r.h, r.w * 0.08); c.clip(); }
       else if (fr === "white") { roundRect(c, r.x, r.y, r.w, r.h, base * 0.01); c.clip(); }
+      else if (fr === "story") { roundRect(c, r.x, r.y, r.w, r.h, r.w * 0.04); c.clip(); }
+      else if (fr === "post") { c.beginPath(); c.rect(r.x, r.y, r.w, r.h); c.clip(); }
       c.drawImage(r.im.img, r.x, r.y, r.w, r.h);
+      if (fr === "story") drawStoryUi(c, it, r);
       c.restore();
       return;
     }
@@ -6574,6 +6641,13 @@ window.EDV_openClass = (() => {
               if (v === "polaroid") { if (it.cap == null) it.cap = ""; if (!it.rot) it.rot = -3; await loadFont("caveat"); }
               ed.dirty = true; checkpoint(); renderAll(); drawEditor();
             } }, l)))));
+        if (marcoOf(it) === "post" || marcoOf(it) === "story") {
+          const uIn = h("input", { type: "text", maxlength: 30, placeholder: "@tuusuario", value: it.user ?? ((ed.outro && ed.outro.handle) || ""), "aria-label": "Tu usuario" });
+          uIn.addEventListener("input", () => { it.user = uIn.value; ed.dirty = true; drawEditor(); });
+          const cIn = h("input", { type: "text", maxlength: 90, placeholder: marcoOf(it) === "post" ? "Tu texto debajo (opcional)" : "Texto de la cajita (opcional)", value: it.cap || "", "aria-label": "Texto" });
+          cIn.addEventListener("input", () => { it.cap = cIn.value; ed.dirty = true; drawEditor(); });
+          body.push(uIn, cIn, h("p", { class: "tip", style: "margin:0" }, "Tu logo sale en la foto redonda (súbelo en Mi marca)."));
+        }
         if (marcoOf(it) === "polaroid") {
           const capIn = h("input", { type: "text", maxlength: 40, placeholder: "Escribe algo abajo (opcional)", value: it.cap || "", "aria-label": "Texto del Polaroid" });
           capIn.addEventListener("input", () => { it.cap = capIn.value; ed.dirty = true; drawEditor(); });
