@@ -449,6 +449,16 @@ body.phone-cam > *:not(#pc):not(script):not(dialog) { display: none !important; 
 #edTabs button:hover { background: #fff; border-color: var(--accent); }
 #edTabs button:active { transform: scale(.97); }
 #edTabs .ti { font-size: 1.05rem; line-height: 1; }
+.btn.magic { width: 100%; margin: 8px 0 2px; padding: 11px 12px; font-weight: 700; font-size: .95rem; color: #fff; border: 0; border-radius: 12px;
+  background: linear-gradient(120deg, #C9437E, #E05A93 45%, #D9B98C); background-size: 200% 100%; box-shadow: 0 6px 18px rgba(201,67,126,.3); transition: background-position .4s, transform .1s; }
+.btn.magic:hover { background-position: 100% 0; }
+.btn.magic:active { transform: scale(.98); }
+.btn.magic:disabled { opacity: .75; cursor: progress; }
+.magic-res { margin: 6px 0 4px; padding: 10px 12px; border-radius: 12px; background: var(--soft); border: 1px solid var(--line); font-size: .86rem; }
+.magic-res ul { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 4px; }
+.magic-res li { display: flex; gap: 6px; align-items: baseline; }
+.magic-res li .st { flex: 0 0 1.2em; }
+.magic-res .btn-row { margin: 0; }
 #edTabs button[aria-selected="true"] { box-shadow: 0 4px 12px rgba(201,67,126,.28); }
 .pane-title { display: flex; align-items: center; gap: 6px; margin: 6px 0 2px; font-size: .78rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted, #7a6a71); }
 .tabpane { display: flex; flex-direction: column; gap: 10px; padding-top: 12px; }
@@ -1063,6 +1073,8 @@ kbd { font: 500 .8em var(--mono); border: 1px solid var(--line); border-bottom-w
         <div class="btn-row" style="gap:6px"><button class="btn sm" id="edProjects" title="Ver y abrir tus proyectos guardados">📂 Proyectos</button><button class="btn sm" id="edDiscard" title="Borra TODO este video y su edición. Para quitar solo un pedazo usa «Dividir» y «Eliminar» abajo del video.">🗑 Borrar todo</button><button class="btn sm" id="edBackRec" title="Graba otro video y súmalo a esta edición">● Grabar otro</button></div>
       </div>
       <div class="proj-cur"><input id="projName" aria-label="Nombre del proyecto" maxlength="80" placeholder="Nombre del proyecto"><span class="proj-saved" id="projSaved"></span></div>
+      <button class="btn magic" id="magicDo" title="Voz de estudio, quitar silencios, zoom automático, subtítulos estilo Reels y tu cierre, todo de una vez">✨ Mejorar con un toque</button>
+        <div class="magic-res" id="magicRes" hidden></div>
       <div class="tabs" role="tablist" id="edTabs">
         <button role="tab" data-tab="videos" aria-selected="true"><span class="ti">🎬</span>Formato</button>
         <button role="tab" data-tab="cut" aria-selected="false"><span class="ti">✂️</span>Cortar</button>
@@ -3861,6 +3873,40 @@ window.EDV_openClass = (() => {
     edDirty = true;
     rebuild(); seekOut(Math.min(ed.t, total));
   }
+  // ---------- ✨ Mejorar con un toque ----------
+  $("magicDo").onclick = async () => {
+    if (!ed.clips.length || ed.exporting) return;
+    const btn = $("magicDo"), box = $("magicRes");
+    const before = (checkpoint(), hist.last || snapState());
+    btn.disabled = true; pause();
+    const steps = [
+      ["voice", "🎙 Voz de estudio"], ["sil", "✂ Quitar silencios"], ["zoom", "🔍 Zoom automático"], ["subs", "💬 Subtítulos estilo Reels"], ["outro", "🎬 Cierre con tu marca"],
+    ];
+    const st = {}, note = {};
+    const paint = () => {
+      box.hidden = false; box.textContent = "";
+      box.append(h("ul", {}, ...steps.map(([k, l]) => h("li", {}, h("span", { class: "st" }, st[k] === "ok" ? "✅" : st[k] === "skip" ? "➖" : st[k] === "run" ? "⏳" : "•"), h("span", {}, h("b", {}, l), note[k] ? " — " + note[k] : "")))));
+      if (!btn.disabled) box.append(h("div", { class: "btn-row" },
+        h("button", { class: "btn sm", onclick: () => { applyState(before); checkpoint(); rebuild(); seekOut(0); renderAll(); box.hidden = true; notify("Listo, quedó como estaba antes."); } }, "↶ Deshacer todo"),
+        h("button", { class: "btn sm", onclick: () => { box.hidden = true; } }, "Cerrar")));
+    };
+    const run = async (k, fn) => { st[k] = "run"; btn.textContent = "✨ " + steps.find((x) => x[0] === k)[1].slice(2) + "…"; paint(); try { const r = await fn(); st[k] = r === false ? "skip" : "ok"; } catch { st[k] = "skip"; note[k] = "no se pudo"; } paint(); };
+    await run("voice", () => { ed.voice = true; ensureEdAudio(); applyVoice(); ed.dirty = true; renderVoice(); });
+    await run("sil", async () => { await $("silDo").onclick(); const t = $("silRes").textContent; note.sil = /Quité/.test(t) ? t.replace(/^✓ /, "").replace(/ Dale.*$/, "") : "no había pausas largas"; return /Quité/.test(t); });
+    await run("zoom", async () => {
+      if (ed.zooms.some((z) => z.auto)) { note.zoom = "ya los tenías"; return false; }
+      const n0 = ed.zooms.length; await autoZoom(); const n = ed.zooms.length - n0;
+      note.zoom = n ? `${n} zoom${n === 1 ? "" : "s"}` : "no hacía falta"; return n > 0;
+    });
+    await run("subs", () => {
+      if (!ed.clips.some((c) => c.captions && c.captions.length)) { note.subs = "este video no tiene subtítulos (actívalos al grabar en «Crear subtítulos mientras grabo»)"; return false; }
+      ed.capShow = true; ed.capStyle = "reels"; ed.dirty = true; renderSubs(); drawEditor();
+    });
+    await run("outro", () => { if (ed.outro.on) { note.outro = "ya estaba"; return; } ed.outro.on = true; outroChanged(true); });
+    checkpoint(); renderAll(); await seekOut(0); drawEditor();
+    btn.disabled = false; btn.textContent = "✨ Mejorar con un toque"; paint();
+    notify("✨ Listo. Dale ▶ para ver cómo quedó. Si algo no te gusta, puedes cambiarlo o tocar «Deshacer todo».");
+  };
   function undo() {
     if (ed.exporting) return;
     checkpoint();
