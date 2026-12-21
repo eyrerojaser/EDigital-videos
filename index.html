@@ -459,6 +459,16 @@ body.phone-cam > *:not(#pc):not(script):not(dialog) { display: none !important; 
 .magic-res li { display: flex; gap: 6px; align-items: baseline; }
 .magic-res li .st { flex: 0 0 1.2em; }
 .magic-res .btn-row { margin: 0; }
+.dest-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.dest-grid button, .style-grid button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 9px 4px; border: 1px solid var(--line); background: var(--soft); border-radius: 12px; cursor: pointer; color: inherit; font: inherit; text-align: center; transition: border-color .15s, box-shadow .15s, transform .1s; }
+.dest-grid button:hover, .style-grid button:hover { border-color: var(--accent); background: #fff; }
+.dest-grid button:active, .style-grid button:active { transform: scale(.97); }
+.dest-grid button[aria-pressed="true"], .style-grid button[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; background: #fff; }
+.dest-grid .di { font-size: 1.3rem; }
+.dest-grid b { font-size: .8rem; } .dest-grid small, .style-grid small { font-size: .68rem; color: var(--muted, #7a6a71); }
+.style-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 6px; }
+.style-grid .sw { width: 100%; height: 34px; border-radius: 8px; display: grid; place-items: center; font-size: .95rem; margin-bottom: 3px; }
+.style-grid b { font-size: .78rem; }
 #edTabs button[aria-selected="true"] { box-shadow: 0 4px 12px rgba(201,67,126,.28); }
 .pane-title { display: flex; align-items: center; gap: 6px; margin: 6px 0 2px; font-size: .78rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted, #7a6a71); }
 .tabpane { display: flex; flex-direction: column; gap: 10px; padding-top: 12px; }
@@ -1088,6 +1098,19 @@ kbd { font: 500 .8em var(--mono); border: 1px solid var(--line); border-bottom-w
       </div>
 
       <div class="tabpane" data-pane="videos">
+        <div class="vf-box dest-box">
+          <h3>📍 ¿Para dónde es este video?</h3>
+          <div class="dest-grid" id="destGrid">
+            <button data-d="yt"><span class="di">▶️</span><b>YouTube</b><small>Horizontal</small></button>
+            <button data-d="reels"><span class="di">📱</span><b>Reels · TikTok</b><small>Vertical</small></button>
+            <button data-d="ig"><span class="di">📷</span><b>Instagram</b><small>Vertical con marco</small></button>
+          </div>
+        </div>
+        <div class="vf-box">
+          <h3>🎨 Estilos de un toque</h3>
+          <p class="tip" style="margin:0 0 6px">Cambian juntos las letras, los colores de los subtítulos, tu cierre y (en vertical) el marco. Después puedes ajustar lo que quieras.</p>
+          <div class="style-grid" id="styleGrid"></div>
+        </div>
         <div class="row"><span class="row-head">Formato del video final</span>
           <div class="seg" id="outFmt"><button data-v="auto" aria-pressed="true">Como el 1.º</button><button data-v="h" aria-pressed="false">Horizontal</button><button data-v="v" aria-pressed="false">Vertical</button></div></div>
         <p class="tip" id="outInfo"></p>
@@ -3840,7 +3863,7 @@ window.EDV_openClass = (() => {
   function snapState() {
     return JSON.stringify({
       clips: ed.clips.map((c) => ({ id: c.id, cuts: c.cuts, splits: c.splits, fx: c.fx, vf: c.vf || null, captions: c.captions, lang: c.lang })),
-      texts: ed.texts, zooms: ed.zooms, marks: ed.marks, images: ed.images, reels: ed.reels, fmt: ed.fmt, vcam: ed.vcam, mframe: ed.mframe,
+      texts: ed.texts, zooms: ed.zooms, marks: ed.marks, images: ed.images, reels: ed.reels, fmt: ed.fmt, vcam: ed.vcam, mframe: ed.mframe, style: ed.style || null, dest: ed.dest || null,
       cap: { size: ed.capSize, style: ed.capStyle, pos: ed.capPos, mode: ed.capMode, show: ed.capShow, color: ed.capColor, upper: ed.capUpper },
       voice: ed.voice, voiceAmt: ed.voiceAmt, music: ed.music, outro: ed.outro,
     });
@@ -3864,6 +3887,7 @@ window.EDV_openClass = (() => {
     ed.texts = s.texts; ed.zooms = s.zooms; ed.marks = s.marks; ed.images = s.images || []; ed.reels = s.reels || []; ed.fmt = s.fmt;
     if (s.vcam) ed.vcam = s.vcam;
     ed.mframe = Object.assign({ kind: "none", bg: "blush", cap: "", user: null, size: 88 }, s.mframe || {});
+    ed.style = s.style || null; ed.dest = s.dest || null;
     if (s.cap) { ed.capSize = s.cap.size; ed.capStyle = s.cap.style; ed.capPos = s.cap.pos; ed.capMode = s.cap.mode; ed.capShow = s.cap.show; ed.capColor = s.cap.color || "#F0A6C6"; ed.capUpper = s.cap.upper !== false; }
     ed.voice = !!s.voice; ed.voiceAmt = s.voiceAmt || "std"; applyVoice();
     ed.music = s.music && musicStore.has(s.music.key) ? s.music : null; loadMusicEl();
@@ -6206,7 +6230,8 @@ window.EDV_openClass = (() => {
     checkpoint(); // agregar es un paso aparte de lo que escribas después
     selectItem(kind, it.id);
   }
-  $("textAdd").onclick = () => addItem("texts", () => ({ text: "Escribe tu texto", x: 0.5, y: 0.18, size: 7, color: "#FFFFFF", box: true }));
+  const styleNow = () => STYLES.find((x) => x.id === ed.style);
+  $("textAdd").onclick = () => addItem("texts", () => { const S = styleNow(); return { text: "Escribe tu texto", x: 0.5, y: 0.18, size: 7, color: S ? S.color : "#FFFFFF", box: !S || S.id !== "minimal", ...(S ? { font: S.font } : {}) }; });
   $("textAddBehind").onclick = () => { addItem("texts", () => ({ text: "ORGANÍZATE", x: 0.5, y: 0.4, size: 24, color: "#FFFFFF", box: false, behind: true, font: "bebas", anim: "up" }), 4); ensureBehind(); };
   $("zoomAdd").onclick = () => addItem("zooms", () => ({ x: 0.5, y: 0.5, scale: 1.8 }));
   $("markAdd").onclick = () => addItem("marks", () => ({ shape: "circle", x: 0.5, y: 0.5, r: 0.06, color: "#E05A93" }));
@@ -6692,7 +6717,52 @@ window.EDV_openClass = (() => {
     return { src: ok ? src : null, iw, ih, D, S: { x: 0, y: 0, w: iw, h: ih }, rot: mfRot(MF) * Math.PI / 180 };
   }
   const mfRot = (MF) => (MF.rot != null ? MF.rot : MF.kind === "polaroid" ? -2 : 0);
+  // ---------- 📍 Para dónde es / 🎨 Estilos de un toque ----------
+  const STYLES = [
+    { id: "rosa", name: "Elegante rosa", hint: "Femenino y fino", sw: "linear-gradient(120deg,#FBE3EC,#E9A9C3)", ink: "#7A2E52", fnt: "playfair",
+      font: "playfair", color: "#FFFFFF", cap: { style: "reels", color: "#F0A6C6", upper: true }, outro: "rose", frame: { kind: "polaroid", bg: "blush", pcol: "white", tape: true } },
+    { id: "lujo", name: "Negro y dorado", hint: "De lujo", sw: "linear-gradient(120deg,#141013,#3A2E34)", ink: "#D9B98C", fnt: "playfair",
+      font: "playfair", color: "#D9B98C", cap: { style: "box", color: "#D9B98C", upper: false }, outro: "dark", frame: { kind: "gold", bg: "noir" } },
+    { id: "minimal", name: "Minimal limpio", hint: "Claro y moderno", sw: "linear-gradient(120deg,#FFFFFF,#F6EEE6)", ink: "#141013", fnt: "poppins",
+      font: "poppins", color: "#141013", cap: { style: "line", color: "#FFFFFF", upper: false }, outro: "light", frame: { kind: "white", bg: "cream" } },
+    { id: "pop", name: "Llamativo", hint: "Tendencia Reels", sw: "linear-gradient(120deg,#C9437E,#FF8A3D)", ink: "#FFE14D", fnt: "bebas",
+      font: "bebas", color: "#FFFFFF", cap: { style: "reels", color: "#FFE14D", upper: true }, outro: "dark", frame: { kind: "post", bg: "blur" } },
+    { id: "kraft", name: "Natural kraft", hint: "Hecho a mano", sw: "linear-gradient(120deg,#F1E4CC,#C9A47A)", ink: "#3B2A1C", fnt: "caveat",
+      font: "caveat", color: "#FFFFFF", cap: { style: "reels", color: "#FFFFFF", upper: false }, outro: "light", frame: { kind: "polaroid", bg: "cream", pcol: "kraft", tape: true } },
+  ];
+  function applyStyle(S) {
+    checkpoint();
+    for (const t of ed.texts) { t.font = S.font; if (!t.behind) t.color = S.color; }
+    ed.capStyle = S.cap.style; ed.capColor = S.cap.color; ed.capUpper = S.cap.upper;
+    ed.outro.bg = S.outro; saveOutroPrefs();
+    if (ed.H > ed.W) Object.assign(ed.mframe, { kind: S.frame.kind, bg: S.frame.bg, pcol: S.frame.pcol || ed.mframe.pcol, tape: !!S.frame.tape, rot: null });
+    ed.style = S.id; ed.dirty = true;
+    Promise.all([loadFont(S.font), loadFont("caveat")]).then(() => drawEditor());
+    checkpoint(); renderAll(); drawEditor();
+    notify(`🎨 Estilo «${S.name}» aplicado${ed.H > ed.W ? "" : ". En horizontal no le pongo marco, para YouTube queda más limpio"}.`);
+  }
+  function setDest(d) {
+    const was = ed.H > ed.W, target = d === "yt" ? "h" : "v";
+    checkpoint();
+    if (d === "ig") { if (ed.mframe.kind === "none") Object.assign(ed.mframe, { kind: "post", bg: "blush" }); }
+    else ed.mframe.kind = "none";
+    ed.dest = d;
+    if (ed.fmt !== target) { document.querySelector(`#outFmt button[data-v="${target}"]`).click(); }
+    else { ed.dirty = true; rebuild(); renderAll(); drawEditor(); }
+    checkpoint(); renderAll();
+    const msg = { yt: "▶️ Listo para YouTube: horizontal.", reels: "📱 Listo para Reels y TikTok: vertical que llena la pantalla.", ig: "📷 Listo para Instagram: vertical con marco. Cámbialo abajo si quieres otro." }[d];
+    notify(msg);
+  }
+  document.querySelectorAll("#destGrid button").forEach((b) => b.addEventListener("click", () => setDest(b.dataset.d)));
+  function renderStyles() {
+    const g = $("styleGrid"); if (!g.childElementCount) for (const S of STYLES) g.append(h("button", { "data-s": S.id, onclick: () => applyStyle(S) },
+      h("span", { class: "sw", style: `background:${S.sw};color:${S.ink};font-family:'${fontOf(S.fnt)[1]}'` }, "Aa"), h("b", {}, S.name), h("small", {}, S.hint)));
+    g.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.s === ed.style)));
+    const d = ed.dest || (ed.mframe.kind !== "none" ? "ig" : ed.H > ed.W ? "reels" : ed.fmt === "h" ? "yt" : "");
+    document.querySelectorAll("#destGrid button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.d === d)));
+  }
   function renderMainFrame() {
+    renderStyles();
     const MF = ed.mframe;
     const kb = $("mfKind"); kb.textContent = "";
     for (const [v, l] of MF_KINDS) kb.append(h("button", { "aria-pressed": String(MF.kind === v), onclick: async () => {
@@ -7218,7 +7288,7 @@ window.EDV_openClass = (() => {
   function resetEditor() {
     pause();
     clearTimeout(proj.timer); proj.timer = null;
-    ed.clips = []; ed.texts = []; ed.zooms = []; ed.marks = []; ed.images = []; ed.reels = []; ed.mframe = { kind: "none", bg: "blush", cap: "", user: null, size: 88 };
+    ed.clips = []; ed.texts = []; ed.zooms = []; ed.marks = []; ed.images = []; ed.reels = []; ed.mframe = { kind: "none", bg: "blush", cap: "", user: null, size: 88 }; ed.style = null; ed.dest = null;
     ed.seg = null; ed.curClip = null; ed.sel = null; ed.cutA = ed.cutB = null; ed.t = 0; ed.fmt = "auto";
     ed.music = null; loadMusicEl(); ed.outro = outroDefaults(); ed.outroMode = false; ed.voice = false; applyVoice();
     edVideo.removeAttribute("src"); edVideo.load();
