@@ -1253,7 +1253,7 @@ kbd { font: 500 .8em var(--mono); border: 1px solid var(--line); border-bottom-w
         <div class="row"><span class="row-head">Tamaño</span>
           <div class="seg" id="capSize"><button data-v="xs" aria-pressed="false">Mini</button><button data-v="s" aria-pressed="false">Pequeño</button><button data-v="m" aria-pressed="true">Mediano</button><button data-v="l" aria-pressed="false">Grande</button></div></div>
         <div class="row"><span class="row-head">Estilo</span>
-          <div class="seg" id="capStyle"><button data-v="box" aria-pressed="true">Con fondo</button><button data-v="line" aria-pressed="false">Letra con borde</button><button data-v="reels" aria-pressed="false">✨ Estilo Reels</button></div></div>
+          <div class="seg" id="capStyle"><button data-v="box" aria-pressed="true">Con fondo</button><button data-v="line" aria-pressed="false">Letra con borde</button><button data-v="reels" aria-pressed="false">✨ Estilo Reels</button><button data-v="dance" aria-pressed="false" title="Las palabras saltan al ritmo de tu música de fondo (o de tu voz, si no hay música)">💃 Bailan</button></div></div>
         <div id="capReelsBox" hidden>
           <p class="tip" style="margin:0 0 6px">Salen pocas palabras a la vez, en letra grande, y se resalta la palabra que estás diciendo. Es el estilo que más retiene en Reels y TikTok.</p>
           <div class="row"><span class="row-head">Color de la palabra</span>
@@ -4370,7 +4370,39 @@ window.EDV_openClass = (() => {
       musicSrc.connect(musicGain); musicGain.connect(edMix);
     }
   }
+  // 💃 Golpes de la música (para los subtítulos que bailan): se escucha la música una vez, en chiquito
+  const musicBeats = new Map();
+  async function analyzeBeats(key) {
+    if (musicBeats.has(key)) return; musicBeats.set(key, null);
+    try {
+      const m = musicStore.get(key); if (!m) return;
+      const RATE = 11025, OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      const buf = await new OAC(1, RATE, RATE).decodeAudioData(await m.blob.arrayBuffer());
+      const ch = buf.getChannelData(0), hop = Math.round(RATE * 0.023), n = Math.floor(ch.length / hop);
+      const env = new Float32Array(n); let lp = 0;
+      for (let i = 0; i < n; i++) { let e = 0; for (let j = i * hop; j < (i + 1) * hop; j++) { lp += (ch[j] - lp) * 0.08; e += lp * lp; } env[i] = Math.sqrt(e / hop); }
+      const on = new Float32Array(n); for (let i = 1; i < n; i++) on[i] = Math.max(0, env[i] - env[i - 1]);
+      const beats = [], win = Math.round(1 / 0.023);
+      let last = -1e9;
+      for (let i = 1; i < n - 1; i++) {
+        let sum = 0, sq = 0, cnt = 0;
+        for (let k = Math.max(0, i - win); k < Math.min(n, i + win); k++) { sum += on[k]; sq += on[k] * on[k]; cnt++; }
+        const mean = sum / cnt, sd = Math.sqrt(Math.max(0, sq / cnt - mean * mean)), t = i * 0.023;
+        if (on[i] > mean + 1.3 * sd && on[i] >= on[i - 1] && on[i] >= on[i + 1] && t - last > 0.28) { beats.push(t); last = t; }
+      }
+      musicBeats.set(key, { beats: Float32Array.from(beats), dur: buf.duration });
+    } catch { musicBeats.set(key, { beats: new Float32Array(0), dur: 0 }); }
+  }
+  function beatNow() {
+    if (!ed.music) return null;
+    const M = musicBeats.get(ed.music.key); if (!M || !M.beats.length || !M.dur) return null;
+    const pos = ed.t % M.dur; let lo = 0, hi = M.beats.length - 1, i = -1;
+    while (lo <= hi) { const mid = (lo + hi) >> 1; if (M.beats[mid] <= pos) { i = mid; lo = mid + 1; } else hi = mid - 1; }
+    if (i < 0) return null;
+    return { p: Math.exp(-(pos - M.beats[i]) * 9), i };
+  }
   function loadMusicEl() {
+    if (ed.music && musicStore.get(ed.music.key)) analyzeBeats(ed.music.key);
     const m = ed.music && musicStore.get(ed.music.key);
     if (!m) { if (musicEl.getAttribute("src")) { musicEl.pause(); musicEl.removeAttribute("src"); musicEl.load(); delete musicEl.dataset.key; } return; }
     if (musicEl.dataset.key !== ed.music.key) { musicEl.src = m.url; musicEl.dataset.key = ed.music.key; musicEl.load(); }
@@ -4911,14 +4943,14 @@ window.EDV_openClass = (() => {
     capHit = null;
     if (ed.capShow) {
       const cap = clip.captions.find((x) => ct >= x.start && ct <= x.end);
-      if (cap && capLines(cap).some(Boolean)) { if (ed.capStyle === "reels") drawReels(c, cap, ct, W, H); else drawCaption(c, cap, W, H); }
+      if (cap && capLines(cap).some(Boolean)) { if (ed.capStyle === "reels" || ed.capStyle === "dance") drawReels(c, cap, ct, W, H); else drawCaption(c, cap, W, H); }
       // En la pestaña Subtítulos se ve un ejemplo para poder ubicarlo aunque en este momento no se hable
       else if (ed.tab === "subs" && !ed.playing && !ed.exporting) {
         const en = capLang() === "en";
         const og = en ? "This is how your subtitles will look" : "Así se verán tus subtítulos";
         const tr = en ? "Así se verán tus subtítulos" : "This is how your subtitles will look";
         const sample = ed.capMode === "both" ? [og, tr] : ed.capMode === "tr" ? [tr] : [og];
-        if (ed.capStyle === "reels") drawReels(c, { text: sample[0], start: 0, end: 3 }, 1.4, W, H, 0.75);
+        if (ed.capStyle === "reels" || ed.capStyle === "dance") drawReels(c, { text: sample[0], start: 0, end: 3 }, 1.4, W, H, 0.75);
         else drawCaption(c, sample, W, H, 0.55);
       }
     }
@@ -5136,9 +5168,14 @@ window.EDV_openClass = (() => {
     const cy = clamp(pos.y * H, lh / 2 + base * 0.03, H - lh / 2 - base * 0.03);
     capHit = { x: cx - lineW / 2 - size * 0.2, y: cy - lh / 2 - size * 0.2, w: lineW + size * 0.4, h: lh + size * 0.4 };
     c.textAlign = "center"; c.textBaseline = "middle"; c.lineJoin = "round";
+    if (ed.capStyle === "dance") { // 💃 saltan al ritmo: con música, en cada golpe; sin música, al empezar cada palabra
+      const B = beatNow(), wd = gr.find((w) => ct >= w.a && ct < w.b);
+      const pulse = B ? B.p : wd ? Math.exp(-(ct - wd.a) * 7) : 0, side = B ? (B.i % 2 ? 1 : -1) : (wd ? (words.indexOf(wd) % 2 ? 1 : -1) : 1);
+      c.translate(cx, cy - size * k * 0.28 * pulse); c.rotate(side * 0.055 * pulse); c.scale(1 + 0.17 * pulse, 1 + 0.17 * pulse); c.translate(-cx, -cy);
+    }
     let x = cx - lineW / 2;
     for (const w of gr) {
-      const on = ct >= w.a && ct < w.b, pop = on ? 1 + 0.12 * (1 - ease(clamp((ct - w.a) / 0.12, 0, 1))) + 0.04 : 1;
+      const on = ct >= w.a && ct < w.b, pop = on && ed.capStyle !== "dance" ? 1 + 0.12 * (1 - ease(clamp((ct - w.a) / 0.12, 0, 1))) + 0.04 : 1;
       const ww = w.ww * k, mid = x + ww / 2;
       c.font = font(k * pop);
       c.lineWidth = size * k * 0.2; c.strokeStyle = "rgba(10,8,9,.92)";
@@ -6367,7 +6404,7 @@ window.EDV_openClass = (() => {
     document.querySelectorAll("#capMode button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === ed.capMode)));
     document.querySelectorAll("#capSize button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === ed.capSize)));
     document.querySelectorAll("#capStyle button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === ed.capStyle)));
-    $("capReelsBox").hidden = ed.capStyle !== "reels";
+    $("capReelsBox").hidden = ed.capStyle !== "reels" && ed.capStyle !== "dance";
     document.querySelectorAll("#capColor button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === ed.capColor)));
     $("capUpper").checked = ed.capUpper;
     $("capTranslate").textContent = lang === "es" ? "Traducir al inglés" : "Traducir al español";
