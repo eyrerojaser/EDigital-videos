@@ -459,6 +459,14 @@ body.phone-cam > *:not(#pc):not(script):not(dialog) { display: none !important; 
 .magic-res li { display: flex; gap: 6px; align-items: baseline; }
 .magic-res li .st { flex: 0 0 1.2em; }
 .magic-res .btn-row { margin: 0; }
+.pola-row .row-head { margin-top: 6px; }
+.pola-sw { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 6px; margin: 2px 0 4px; }
+.pola-sw .pat { height: 34px; border-radius: 8px; border: 1px solid var(--line); background-size: cover; background-position: center; cursor: pointer; padding: 0; }
+.pola-sw .pat[aria-pressed="true"] { outline: 3px solid var(--accent); outline-offset: 1px; }
+.pola-sw.dots { grid-template-columns: repeat(auto-fill, minmax(28px, 1fr)); justify-items: center; }
+.pola-sw .dot { width: 26px; height: 26px; border-radius: 50%; border: 1px solid rgba(0,0,0,.18); cursor: pointer; padding: 0; font: 700 .7rem/1 inherit; color: var(--accent); background: conic-gradient(#E05A93, #F2B705, #3FA65F, #3B82D6, #9B6BD6, #E05A93); }
+.pola-sw .dot.auto { background: #fff; border: 1px dashed var(--accent); }
+.pola-sw .dot[aria-pressed="true"] { outline: 3px solid var(--accent); outline-offset: 2px; }
 .ia-res { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
 .ia-card { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; background: var(--soft); font-size: .86rem; }
 .ia-card h4 { margin: 0 0 4px; font-size: .78rem; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); display: flex; justify-content: space-between; align-items: center; gap: 6px; }
@@ -4850,7 +4858,7 @@ window.EDV_openClass = (() => {
     c.save();
     if (MF) { // el marco va debajo del video (y gira un poquito si es Polaroid)
       if (F.rot) { const cx = F.D.x + F.D.w / 2, cy = F.D.y + F.D.h / 2; c.translate(cx, cy); c.rotate(F.rot); c.translate(-cx, -cy); }
-      drawMarco(c, { frame: MF.kind, cap: MF.cap, user: MF.user, pcol: MF.pcol, tape: MF.tape, ppat: MF.ppat }, F.D, base);
+      drawMarco(c, { frame: MF.kind, cap: MF.cap, user: MF.user, pcol: MF.pcol, tape: MF.tape, ppat: MF.ppat, pink: MF.pink }, F.D, base);
       if (MF.kind === "phone") { roundRect(c, F.D.x, F.D.y, F.D.w, F.D.h, F.D.w * 0.08); c.clip(); }
       else if (MF.kind === "round" || MF.kind === "white") { roundRect(c, F.D.x, F.D.y, F.D.w, F.D.h, base * 0.014); c.clip(); }
       else if (MF.kind === "story") { roundRect(c, F.D.x, F.D.y, F.D.w, F.D.h, F.D.w * 0.04); c.clip(); }
@@ -6892,12 +6900,15 @@ window.EDV_openClass = (() => {
   // Diseños del borde del Polaroid: corazoncitos, rayitas, florecitas, puntitos y cuadritos
   const POLA_PATS = [["none", "Liso"], ["hearts", "♥ Corazoncitos"], ["stripes", "▥ Rayitas"], ["flowers", "✿ Florecitas"], ["dots", "• Puntitos"], ["gingham", "▦ Cuadritos"]];
   const patCache = new Map();
-  function polaPattern(c, kind, col, w) {
-    const size = Math.max(16, Math.round(w * (kind === "hearts" || kind === "flowers" ? 0.11 : kind === "gingham" ? 0.07 : 0.06))), key = kind + col + size;
+  // Color de las figuritas (corazones, flores…): «auto» combina con el color del Polaroid
+  const POLA_INKS = [["auto", "Automático", null], ["#E05A93", "Rosado", "#E05A93"], ["#C9437E", "Fucsia", "#C9437E"], ["#E0353A", "Rojo", "#E0353A"], ["#F2B705", "Amarillo", "#F2B705"],
+    ["#3FA65F", "Verde", "#3FA65F"], ["#3B82D6", "Azul", "#3B82D6"], ["#9B6BD6", "Lila", "#9B6BD6"], ["#D9B98C", "Dorado", "#D9B98C"], ["#141013", "Negro", "#141013"], ["#FFFFFF", "Blanco", "#FFFFFF"]];
+  function polaPattern(c, kind, col, w, inkHex) {
+    const size = Math.max(16, Math.round(w * (kind === "hearts" || kind === "flowers" ? 0.11 : kind === "gingham" ? 0.07 : 0.06))), key = kind + col + size + (inkHex || "");
     let tile = patCache.get(key);
     if (!tile) {
       tile = document.createElement("canvas"); tile.width = tile.height = size; const t = tile.getContext("2d"), s = size;
-      const ink = col === "black" ? "rgba(240,166,198,.75)" : col === "pink" ? "rgba(201,67,126,.45)" : col === "kraft" ? "rgba(255,255,255,.55)" : col === "gold" ? "rgba(255,255,255,.6)" : "rgba(224,90,147,.42)";
+      const ink = inkHex && inkHex !== "auto" ? hexA(inkHex, kind === "gingham" ? 0.5 : 0.85) : col === "black" ? "rgba(240,166,198,.75)" : col === "pink" ? "rgba(201,67,126,.45)" : col === "kraft" ? "rgba(255,255,255,.55)" : col === "gold" ? "rgba(255,255,255,.6)" : "rgba(224,90,147,.42)";
       const ink2 = col === "black" ? "rgba(217,185,140,.8)" : "rgba(217,185,140,.85)";
       t.fillStyle = ink; t.strokeStyle = ink;
       if (kind === "hearts") {
@@ -6917,13 +6928,24 @@ window.EDV_openClass = (() => {
     }
     return c.createPattern(tile, "repeat");
   }
+  // cuadrito de muestra: el papel del Polaroid con su diseño, para elegir viendo y no leyendo
+  function patSwatch(kind, colKey, inkHex) {
+    const PC = POLA_COLORS.find((x) => x[0] === colKey) || POLA_COLORS[0];
+    const cv = document.createElement("canvas"); cv.width = 84; cv.height = 56; const x = cv.getContext("2d");
+    x.fillStyle = PC[2]; x.fillRect(0, 0, 84, 56);
+    if (kind !== "none") { x.fillStyle = polaPattern(x, kind, colKey, 260, inkHex); x.fillRect(0, 0, 84, 56); }
+    return cv.toDataURL();
+  }
   function polaRow(obj, onChange) {
-    return h("div", {}, h("span", { class: "row-head" }, "Diseño del Polaroid"),
-      h("div", { class: "anim-seg frame-seg", style: "margin-bottom:6px" }, ...POLA_PATS.map(([v, l]) => h("button", { "aria-pressed": String((obj.ppat || "none") === v),
-        onclick: () => { checkpoint(); obj.ppat = v; ed.dirty = true; checkpoint(); onChange(); } }, l))),
-      h("span", { class: "row-head" }, "Color del Polaroid"),
-      h("div", { class: "anim-seg frame-seg" }, ...POLA_COLORS.map(([v, l, bg]) => h("button", { "aria-pressed": String((obj.pcol || "white") === v),
-        onclick: () => { checkpoint(); obj.pcol = v; ed.dirty = true; checkpoint(); onChange(); } }, h("span", { style: `display:inline-block;width:10px;height:10px;border-radius:50%;background:${bg};border:1px solid #0002;margin-right:4px;vertical-align:-1px` }), l))),
+    const col = obj.pcol || "white", ink = obj.pink || "auto";
+    const pick = (field, v) => () => { checkpoint(); obj[field] = v; ed.dirty = true; checkpoint(); onChange(); };
+    return h("div", { class: "pola-row" }, h("span", { class: "row-head" }, "Diseño"),
+      h("div", { class: "pola-sw" }, ...POLA_PATS.map(([v, l]) => h("button", { class: "pat", title: l.replace(/^[^A-Za-zÁ-ú]+/, ""), "aria-label": l, "aria-pressed": String((obj.ppat || "none") === v), onclick: pick("ppat", v),
+        style: `background-image:url(${patSwatch(v, col, ink)})` }))),
+      h("span", { class: "row-head" }, "Papel"),
+      h("div", { class: "pola-sw dots" }, ...POLA_COLORS.map(([v, l, bg]) => h("button", { class: "dot", title: l, "aria-label": l, "aria-pressed": String(col === v), onclick: pick("pcol", v), style: `background:${bg}` }))),
+      ...(obj.ppat && obj.ppat !== "none" ? [h("span", { class: "row-head" }, "Color de las figuritas"),
+        h("div", { class: "pola-sw dots" }, ...POLA_INKS.map(([v, l, hx]) => h("button", { class: "dot" + (hx ? "" : " auto"), title: l, "aria-label": l, "aria-pressed": String(ink === v), onclick: pick("pink", v), style: hx ? `background:${hx}` : "" }, hx ? "" : "A")))] : []),
       h("label", { class: "check", style: "margin-top:6px" }, h("input", { type: "checkbox", checked: !!obj.tape, onchange: (e) => { checkpoint(); obj.tape = e.target.checked; ed.dirty = true; checkpoint(); onChange(); } }), " 🎀 Con cinta adhesiva arriba"));
   }
   const igUser = (it) => ((it.user ?? (ed.outro && ed.outro.handle) ?? "") || "@tuusuario").trim();
@@ -6959,7 +6981,7 @@ window.EDV_openClass = (() => {
       const PC = POLA_COLORS.find((x) => x[0] === (it.pcol || "white")) || POLA_COLORS[0];
       c.fillStyle = PC[2]; c.fillRect(r.x - p, r.y - p, w + p * 2, r.h + p + pb);
       c.shadowColor = "transparent";
-      const pat = it.ppat && it.ppat !== "none" ? polaPattern(c, it.ppat, PC[0], w) : null;
+      const pat = it.ppat && it.ppat !== "none" ? polaPattern(c, it.ppat, PC[0], w, it.pink) : null;
       if (pat) { c.save(); c.fillStyle = pat; c.translate(r.x - p, r.y - p); c.fillRect(0, 0, w + p * 2, r.h + p + pb); c.restore(); }
       if (it.tape) { // cinta adhesiva arriba, un poquito torcida
         c.save(); c.translate(r.x + w / 2, r.y - p); c.rotate(-0.05);
