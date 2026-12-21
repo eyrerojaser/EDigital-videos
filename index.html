@@ -1077,6 +1077,18 @@ kbd { font: 500 .8em var(--mono); border: 1px solid var(--line); border-bottom-w
         <div class="row"><span class="row-head">Formato del video final</span>
           <div class="seg" id="outFmt"><button data-v="auto" aria-pressed="true">Como el 1.º</button><button data-v="h" aria-pressed="false">Horizontal</button><button data-v="v" aria-pressed="false">Vertical</button></div></div>
         <p class="tip" id="outInfo"></p>
+        <div class="vf-box" id="mfBox">
+          <h3>🖼 Marco para todo el video</h3>
+          <p class="tip" style="margin:0 0 6px">Tu video completo dentro de un marco, sobre un fondo bonito. Ideal para Instagram: elige <b>Vertical</b> arriba y luego el marco.</p>
+          <div class="anim-seg frame-seg" id="mfKind"></div>
+          <div id="mfOpts" hidden>
+            <span class="row-head" style="margin-top:8px">Fondo</span>
+            <div class="anim-seg frame-seg" id="mfBg"></div>
+            <input type="text" id="mfCap" maxlength="90" placeholder="Texto del marco (opcional)" aria-label="Texto del marco" style="margin-top:6px">
+            <input type="text" id="mfUser" maxlength="30" placeholder="@tuusuario" aria-label="Tu usuario" hidden>
+            <label class="range-row" style="margin-top:6px">Tamaño <input type="range" id="mfSize" min="60" max="100" step="1" value="88"><output id="mfSizeOut">88%</output></label>
+          </div>
+        </div>
         <div id="vfBox" class="vf-box" hidden>
           <h3>Encuadre vertical</h3>
           <p class="tip" id="vfWhich"></p>
@@ -3753,6 +3765,7 @@ window.EDV_openClass = (() => {
   // ======================= EDITOR =======================
   // Todo se guarda en "tiempo del video original" de cada clip, así los cortes no descuadran textos ni subtítulos.
   const ed = {
+    mframe: { kind: "none", bg: "blush", cap: "", user: null, size: 88 },
     open: false, clips: [], texts: [], zooms: [], marks: [], images: [], reels: [],
     vcam: { x: 0.5, y: 0.8, size: 0.45, shape: "circle" }, // tu cámara en el video vertical
     W: 1280, H: 720, t: 0, playing: false, busy: false, seg: null, curClip: null,
@@ -3804,7 +3817,7 @@ window.EDV_openClass = (() => {
   function snapState() {
     return JSON.stringify({
       clips: ed.clips.map((c) => ({ id: c.id, cuts: c.cuts, splits: c.splits, fx: c.fx, vf: c.vf || null, captions: c.captions, lang: c.lang })),
-      texts: ed.texts, zooms: ed.zooms, marks: ed.marks, images: ed.images, reels: ed.reels, fmt: ed.fmt, vcam: ed.vcam,
+      texts: ed.texts, zooms: ed.zooms, marks: ed.marks, images: ed.images, reels: ed.reels, fmt: ed.fmt, vcam: ed.vcam, mframe: ed.mframe,
       cap: { size: ed.capSize, style: ed.capStyle, pos: ed.capPos, mode: ed.capMode, show: ed.capShow, color: ed.capColor, upper: ed.capUpper },
       voice: ed.voice, voiceAmt: ed.voiceAmt, music: ed.music, outro: ed.outro,
     });
@@ -3827,6 +3840,7 @@ window.EDV_openClass = (() => {
     ed.clips = s.clips.map((x) => Object.assign(allClips.get(x.id), { cuts: x.cuts, splits: x.splits, fx: x.fx || [], vf: x.vf || null, captions: x.captions, lang: x.lang }));
     ed.texts = s.texts; ed.zooms = s.zooms; ed.marks = s.marks; ed.images = s.images || []; ed.reels = s.reels || []; ed.fmt = s.fmt;
     if (s.vcam) ed.vcam = s.vcam;
+    ed.mframe = Object.assign({ kind: "none", bg: "blush", cap: "", user: null, size: 88 }, s.mframe || {});
     if (s.cap) { ed.capSize = s.cap.size; ed.capStyle = s.cap.style; ed.capPos = s.cap.pos; ed.capMode = s.cap.mode; ed.capShow = s.cap.show; ed.capColor = s.cap.color || "#F0A6C6"; ed.capUpper = s.cap.upper !== false; }
     ed.voice = !!s.voice; ed.voiceAmt = s.voiceAmt || "std"; applyVoice();
     ed.music = s.music && musicStore.has(s.music.key) ? s.music : null; loadMusicEl();
@@ -4637,7 +4651,8 @@ window.EDV_openClass = (() => {
       return;
     }
     const ct = edVideo.currentTime;
-    const F = frameFor(clip, W, H);
+    const MF = ed.mframe && ed.mframe.kind !== "none" ? ed.mframe : null;
+    const F = MF ? mainFrameLayout(c, W, H, MF) : frameFor(clip, W, H);
     // Zoom: acerca la pantalla hacia un punto (en coordenadas del video original)
     let zs = 1, zcx = F.S.x + F.S.w / 2, zcy = F.S.y + F.S.h / 2;
     for (const z of ed.zooms) {
@@ -4652,7 +4667,14 @@ window.EDV_openClass = (() => {
     const outX = (x) => F.D.x + (x - S2.x) / S2.w * F.D.w, outY = (y) => F.D.y + (y - S2.y) / S2.h * F.D.h;
     if (F.reframe && F.src) drawBlurBg(c, F.src, F.iw, F.ih, W, H);
     c.save();
-    if (F.split) { roundRect(c, F.D.x, F.D.y, F.D.w, F.D.h, 0); c.clip(); }
+    if (MF) { // el marco va debajo del video (y gira un poquito si es Polaroid)
+      if (F.rot) { const cx = F.D.x + F.D.w / 2, cy = F.D.y + F.D.h / 2; c.translate(cx, cy); c.rotate(F.rot); c.translate(-cx, -cy); }
+      drawMarco(c, { frame: MF.kind, cap: MF.cap, user: MF.user }, F.D, base);
+      if (MF.kind === "phone") { roundRect(c, F.D.x, F.D.y, F.D.w, F.D.h, F.D.w * 0.08); c.clip(); }
+      else if (MF.kind === "round" || MF.kind === "white") { roundRect(c, F.D.x, F.D.y, F.D.w, F.D.h, base * 0.014); c.clip(); }
+      else if (MF.kind === "story") { roundRect(c, F.D.x, F.D.y, F.D.w, F.D.h, F.D.w * 0.04); c.clip(); }
+      else { c.beginPath(); c.rect(F.D.x, F.D.y, F.D.w, F.D.h); c.clip(); }
+    } else if (F.split) { roundRect(c, F.D.x, F.D.y, F.D.w, F.D.h, 0); c.clip(); }
     else { c.beginPath(); c.rect(F.D.x, F.D.y, F.D.w, F.D.h); c.clip(); }
     if (F.src) drawSrc(c, F.src, F.iw, F.ih, S2, F.D);
     // Resaltados (se mueven con el zoom porque señalan algo de la pantalla)
@@ -4660,6 +4682,7 @@ window.EDV_openClass = (() => {
       if (m.clipId !== clip.id || ct < m.start || ct > m.end) continue;
       drawMark(c, m, ct, base, zs, outX(m.x * F.iw), outY(m.y * F.ih), (m.w || 0) * F.iw / S2.w * F.D.w, (m.h || 0) * F.ih / S2.h * F.D.h, editing(m) || (!ed.playing && !ed.exporting));
     }
+    if (MF && MF.kind === "story") drawStoryUi(c, { cap: MF.cap, user: MF.user }, F.D, total ? ed.t / total : 0);
     c.restore();
     // Tu cámara, el logo y la pantalla de inicio (solo al rearmar el video vertical con las capas)
     if (F.layers) {
@@ -6568,12 +6591,67 @@ window.EDV_openClass = (() => {
     }
     c.restore();
   }
-  function drawStoryUi(c, it, r) {
+  // ---------- 🖼 Marco para todo el video ----------
+  const MF_KINDS = [["none", "Sin marco"], ["polaroid", "📷 Polaroid"], ["post", "▢ Publicación"], ["story", "▯ Historia"], ["phone", "📱 Teléfono"], ["gold", "✨ Dorado"], ["white", "Borde blanco"], ["round", "Redondeado"]];
+  const MF_BGS = [["blush", "Rosado"], ["cream", "Crema"], ["noir", "Negro y dorado"], ["studio", "Estudio"], ["blur", "Tu video borroso"], ["cover", "Tu foto de portada"]];
+  // cuánto ocupa el marco alrededor del video (a lo ancho: a·w; a lo alto: b·w)
+  function marcoExtra(kind, cap) {
+    if (kind === "polaroid") return { a: 0.11, top: 0.055, b: 0.055 + 0.24 };
+    if (kind === "post") return { a: 0, top: 0.13, b: 0.13 + (cap && cap.trim() ? 0.2 : 0.13) };
+    if (kind === "phone") return { a: 0.09, top: 0.072, b: 0.144 };
+    if (kind === "gold") return { a: 0.06, top: 0.03, b: 0.06 };
+    if (kind === "white") return { a: 0.05, top: 0.025, b: 0.05 };
+    if (kind === "story") return { a: 0.04, top: 0.02, b: 0.04 };
+    return { a: 0, top: 0, b: 0 };
+  }
+  function mainFrameLayout(c, W, H, MF) {
+    const src = edVideo, ok = src.readyState >= 2 && src.videoWidth;
+    const iw = ok ? src.videoWidth : 16, ih = ok ? src.videoHeight : 9;
+    // fondo
+    if (MF.bg === "blur" && ok) drawBlurBg(c, src, iw, ih, W, H);
+    else {
+      const bi = MF.bg === "cover" ? (coverImg && coverImg.naturalWidth ? coverImg : bgImage("blush")) : bgImage(MF.bg);
+      const bw = bi.naturalWidth || bi.width, bh = bi.naturalHeight || bi.height;
+      if (bw) { const k = Math.max(W / bw, H / bh); c.drawImage(bi, (W - bw * k) / 2, (H - bh * k) / 2, bw * k, bh * k); }
+    }
+    const e = marcoExtra(MF.kind, MF.cap), ar = ih / iw, sz = (MF.size || 88) / 100;
+    const w = Math.min((W * sz) / (1 + e.a), (H * sz) / (ar + e.b));
+    const h = w * ar, boxH = h + e.b * w;
+    const D = { x: (W - w) / 2, y: (H - boxH) / 2 + e.top * w, w, h };
+    return { src: ok ? src : null, iw, ih, D, S: { x: 0, y: 0, w: iw, h: ih }, rot: MF.kind === "polaroid" ? -0.03 : 0 };
+  }
+  function renderMainFrame() {
+    const MF = ed.mframe;
+    const kb = $("mfKind"); kb.textContent = "";
+    for (const [v, l] of MF_KINDS) kb.append(h("button", { "aria-pressed": String(MF.kind === v), onclick: async () => {
+      checkpoint(); MF.kind = v; if (v === "polaroid") await loadFont("caveat"); ed.dirty = true; checkpoint(); renderMainFrame(); renderAll(); drawEditor();
+      if (v !== "none" && ed.W > ed.H) notify("Listo. Para Instagram, elige «Vertical» en Formato del video final.");
+    } }, l));
+    const bb = $("mfBg"); bb.textContent = "";
+    for (const [v, l] of MF_BGS) bb.append(h("button", { "aria-pressed": String(MF.bg === v), onclick: () => {
+      if (v === "cover" && !brand.cover) { notify("Primero pon tu foto de portada en Mi marca › Pantalla de inicio."); return; }
+      checkpoint(); MF.bg = v; ed.dirty = true; checkpoint(); renderMainFrame(); drawEditor();
+    } }, l));
+    $("mfOpts").hidden = MF.kind === "none";
+    const capOk = MF.kind === "polaroid" || MF.kind === "post" || MF.kind === "story";
+    $("mfCap").hidden = !capOk;
+    $("mfCap").placeholder = MF.kind === "polaroid" ? "Texto escrito abajo (opcional)" : MF.kind === "post" ? "Tu texto debajo (opcional)" : "Texto de la cajita (opcional)";
+    if (document.activeElement !== $("mfCap")) $("mfCap").value = MF.cap || "";
+    $("mfUser").hidden = !(MF.kind === "post" || MF.kind === "story");
+    if (document.activeElement !== $("mfUser")) $("mfUser").value = MF.user ?? ((ed.outro && ed.outro.handle) || "");
+    $("mfSize").value = MF.size || 88; $("mfSizeOut").textContent = (MF.size || 88) + "%";
+    const vb = $("vfBox"); if (vb && MF.kind !== "none") vb.hidden = true;
+  }
+  $("mfCap").addEventListener("input", (e) => { ed.mframe.cap = e.target.value; ed.dirty = true; drawEditor(); });
+  $("mfUser").addEventListener("input", (e) => { ed.mframe.user = e.target.value; ed.dirty = true; drawEditor(); });
+  $("mfSize").addEventListener("input", (e) => { ed.mframe.size = +e.target.value; $("mfSizeOut").textContent = e.target.value + "%"; ed.dirty = true; drawEditor(); });
+  for (const id of ["mfCap", "mfUser"]) $(id).addEventListener("change", () => checkpoint());
+  function drawStoryUi(c, it, r, progress) {
     const w = r.w, u = w * 0.045;
     const g = c.createLinearGradient(0, r.y, 0, r.y + w * 0.3); g.addColorStop(0, "rgba(0,0,0,.45)"); g.addColorStop(1, "rgba(0,0,0,0)");
     c.fillStyle = g; c.fillRect(r.x, r.y, w, w * 0.3);
     // barrita de avance (se llena mientras dura)
-    const prog = clamp((ed.t - (toOut(clipById(it.clipId), it.start) ?? 0)) / Math.max(0.1, it.end - it.start), 0, 1);
+    const prog = progress != null ? clamp(progress, 0, 1) : clamp((ed.t - (toOut(clipById(it.clipId), it.start) ?? 0)) / Math.max(0.1, it.end - it.start), 0, 1);
     c.fillStyle = "rgba(255,255,255,.45)"; roundRect(c, r.x + u * 0.6, r.y + u * 0.6, w - u * 1.2, Math.max(2, u * 0.12), u * 0.06); c.fill();
     c.fillStyle = "#fff"; roundRect(c, r.x + u * 0.6, r.y + u * 0.6, (w - u * 1.2) * prog, Math.max(2, u * 0.12), u * 0.06); c.fill();
     igAvatar(c, r.x + u * 1.5, r.y + u * 2, u * 0.75);
@@ -6982,7 +7060,7 @@ window.EDV_openClass = (() => {
   // ---------- Abrir y cerrar el editor ----------
   function renderAll() {
     if (!ed.open) return;
-    renderVideos(); renderCut(); renderVoice(); renderMusic(); renderOutro(); renderReels(); renderSubs(); renderTexts(); renderZooms(); renderMarks(); renderPhotos(); renderExport(); renderTimeline();
+    renderVideos(); renderCut(); renderVoice(); renderMusic(); renderOutro(); renderReels(); renderSubs(); renderTexts(); renderZooms(); renderMarks(); renderPhotos(); renderMainFrame(); renderExport(); renderTimeline();
   }
   function showEditor(on) {
     ed.open = on;
@@ -7062,7 +7140,7 @@ window.EDV_openClass = (() => {
   function resetEditor() {
     pause();
     clearTimeout(proj.timer); proj.timer = null;
-    ed.clips = []; ed.texts = []; ed.zooms = []; ed.marks = []; ed.images = []; ed.reels = [];
+    ed.clips = []; ed.texts = []; ed.zooms = []; ed.marks = []; ed.images = []; ed.reels = []; ed.mframe = { kind: "none", bg: "blush", cap: "", user: null, size: 88 };
     ed.seg = null; ed.curClip = null; ed.sel = null; ed.cutA = ed.cutB = null; ed.t = 0; ed.fmt = "auto";
     ed.music = null; loadMusicEl(); ed.outro = outroDefaults(); ed.outroMode = false; ed.voice = false; applyVoice();
     edVideo.removeAttribute("src"); edVideo.load();
