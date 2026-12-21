@@ -755,6 +755,7 @@ kbd { font: 500 .8em var(--mono); border: 1px solid var(--line); border-bottom-w
     <div class="chips" id="projFilter"><button data-f="todo" aria-pressed="true">Todo</button><button data-f="video">Grabaciones</button><button data-f="clase">Clases</button></div>
     <div class="two-col">
       <div class="vp-card" id="projPageList"></div>
+      <div class="upload-card copy-card"><div class="uc-ic">🔁</div><b>Abrir una copia</b><span style="color:var(--muted);font-size:.9rem">¿Guardaste un proyecto con «💾 Copia» en otro equipo o en tu teléfono? Ábrelo aquí y sigue editando.</span><label class="btn" for="projImportFile" style="cursor:pointer">📂 Abrir copia (.edigital)</label><input type="file" id="projImportFile" accept=".edigital,application/octet-stream" hidden><p class="tip" id="projImportTxt" style="margin:4px 0 0"></p></div>
       <div class="upload-card"><div class="uc-ic">📤</div><b>Sube un nuevo proyecto</b><span style="color:var(--muted);font-size:.9rem">Un video de tu computadora o de tu teléfono</span><label class="btn primary" for="openFile" style="cursor:pointer">Seleccionar archivo</label></div>
     </div>
   </section>
@@ -916,6 +917,11 @@ kbd { font: 500 .8em var(--mono); border: 1px solid var(--line); border-bottom-w
         <select id="camSelect" aria-label="Elegir cámara" disabled><option>Actívala para ver opciones</option></select>
         <button class="btn sm" id="btnPhoneCam" style="margin-top:8px;width:100%">📱 Conectar mi teléfono (cámara o pantalla)</button>
         <p class="tip" id="phoneCamStatus" hidden style="margin:6px 0 0"></p>
+      </div>
+      <div class="row">
+        <div class="row-head"><label for="lightToggle">✨ Mejor luz en mi cara</label><span class="switch"><input type="checkbox" id="lightToggle" role="switch"><span></span></span></div>
+        <label class="range-row" id="lightAmtRow" hidden>Fuerza <input type="range" id="lightAmt" min="0" max="100" step="5" value="60"><output id="lightAmtOut">60%</output></label>
+        <p class="tip" style="margin:4px 0 0">Aclara tu cara y aviva los colores cuando hay poca luz. Se ajusta sola mientras grabas.</p>
       </div>
       <div class="row">
         <div class="row-head"><label for="micToggle">Micrófono</label><span class="switch"><input type="checkbox" id="micToggle" role="switch"><span></span></span></div>
@@ -2797,7 +2803,45 @@ window.EDV_openClass = (() => {
   }
   const screenReady = () => screenStream && frameOf(screenVideo);
   // Tu cámara: si el fondo virtual está activo, se usa la imagen ya procesada (tú sin tu fondo real)
-  const camFrame = () => (vbg.bmp && scene.vbg !== "none" && camStream ? { img: vbg.bmp, w: vbg.bmp.width, h: vbg.bmp.height } : frameOf(camVideo));
+  const rawCamFrame = () => (vbg.bmp && scene.vbg !== "none" && camStream ? { img: vbg.bmp, w: vbg.bmp.width, h: vbg.bmp.height } : frameOf(camVideo));
+  // ✨ Mejor luz: mide qué tan oscura está tu cámara y la aclara (brillo, contraste suave y colores más vivos)
+  const light = { on: false, amt: 60, b: 1, at: 0, cv: null, small: null, frameAt: 0, out: null };
+  try { Object.assign(light, JSON.parse(localStorage.getItem("edigital-light") || "{}"), { b: 1, at: 0, cv: null, small: null, out: null, frameAt: 0 }); } catch {}
+  const canFilter = (() => { try { return "filter" in CanvasRenderingContext2D.prototype && document.createElement("canvas").getContext("2d").filter !== undefined; } catch { return false; } })();
+  function camFrame() {
+    const cf = rawCamFrame();
+    if (!cf || !light.on || !light.amt) return cf;
+    const now = performance.now();
+    if (light.out && now - light.frameAt < 12) return light.out; // ya se preparó este cuadro
+    const k = Math.min(1, 1280 / Math.max(cf.w, cf.h)), w = Math.round(cf.w * k), h = Math.round(cf.h * k);
+    if (!light.cv || light.cv.width !== w || light.cv.height !== h) { light.cv = document.createElement("canvas"); light.cv.width = w; light.cv.height = h; }
+    if (now - light.at > 400) { // medir la luz de vez en cuando (en una copia diminuta)
+      light.at = now;
+      if (!light.small) { light.small = document.createElement("canvas"); light.small.width = 32; light.small.height = 18; }
+      const sc = light.small.getContext("2d", { willReadFrequently: true });
+      sc.drawImage(cf.img, 0, 0, 32, 18);
+      const d = sc.getImageData(4, 2, 24, 14).data; let L = 0; // el centro, donde suele estar tu cara
+      for (let i = 0; i < d.length; i += 4) L += d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11;
+      L /= d.length / 4;
+      const want = clamp(135 / Math.max(L, 25), 1, 1.85);
+      light.b += (want - light.b) * 0.35;
+    }
+    const f = light.amt / 100, br = 1 + (light.b - 1) * f, ct = 1 + 0.06 * f, sat = 1 + 0.15 * f;
+    const c = light.cv.getContext("2d");
+    if (canFilter) { c.filter = `brightness(${br.toFixed(3)}) contrast(${ct.toFixed(3)}) saturate(${sat.toFixed(3)})`; c.drawImage(cf.img, 0, 0, w, h); c.filter = "none"; }
+    else { // navegadores sin filtros (algunos iPhone): se aclara con una segunda capa en modo «trama»
+      c.globalCompositeOperation = "source-over"; c.globalAlpha = 1; c.drawImage(cf.img, 0, 0, w, h);
+      c.globalCompositeOperation = "screen"; c.globalAlpha = clamp((br - 1) / 0.9, 0, 0.7); c.drawImage(cf.img, 0, 0, w, h);
+      c.globalCompositeOperation = "source-over"; c.globalAlpha = 1;
+    }
+    light.frameAt = now; light.out = { img: light.cv, w, h };
+    return light.out;
+  }
+  const saveLight = () => { try { localStorage.setItem("edigital-light", JSON.stringify({ on: light.on, amt: light.amt })); } catch {} };
+  function renderLight() { $("lightToggle").checked = light.on; $("lightAmtRow").hidden = !light.on; $("lightAmt").value = light.amt; $("lightAmtOut").textContent = light.amt + "%"; }
+  $("lightToggle").onchange = (e) => { light.on = e.target.checked; light.b = 1; light.at = 0; saveLight(); renderLight(); };
+  $("lightAmt").oninput = (e) => { light.amt = +e.target.value; $("lightAmtOut").textContent = light.amt + "%"; saveLight(); };
+  renderLight();
   const camReady = () => camStream && camFrame();
   const deskReady = () => deskStream && frameOf(deskVideo);
 
@@ -7580,6 +7624,53 @@ window.EDV_openClass = (() => {
       await idb("files", "readwrite", (st) => { for (const k of keys || []) st.delete(k); });
     } catch {}
   }
+  // ---------- 💾 Copia del proyecto (para pasarlo a otro equipo, al teléfono o a otro perfil) ----------
+  // Un solo archivo .edigital con la edición y todos sus videos, fotos y música, tal como están guardados aquí.
+  const COPY_MAGIC = "EDGV1\n";
+  async function projExport(id, btn) {
+    try {
+      if (btn) { btn.disabled = true; btn.textContent = "Preparando…"; }
+      if (proj.id === id && proj.timer) { clearTimeout(proj.timer); await projSaveNow(); }
+      const rec = await idb("projects", "readonly", (st) => st.get(id));
+      const files = (await idb("files", "readonly", (st) => st.index("proj").getAll(id))) || [];
+      const head = JSON.stringify({ v: 1, rec, files: files.map(({ blob, ...rest }) => ({ ...rest, size: blob.size, type: blob.type })) });
+      const hb = new TextEncoder().encode(head);
+      const out = new Blob([COPY_MAGIC, String(hb.length).padStart(12, "0"), hb, ...files.map((f) => f.blob)], { type: "application/octet-stream" });
+      const name = (rec.name || "proyecto").replace(/[\\/:*?"<>|]+/g, "-").slice(0, 60) + ".edigital";
+      if (onPhone && navigator.canShare) {
+        try { const f = new File([out], name, { type: "application/octet-stream" }); if (navigator.canShare({ files: [f] })) { await navigator.share({ files: [f] }); notify("Elige «Guardar en Archivos» o mándatela por AirDrop o correo."); return; } } catch (e) { if (e && e.name === "AbortError") return; }
+      }
+      anchorSave(out, name);
+      notify(`💾 Copia guardada (${Math.round(out.size / 1048576)} MB). Ábrela en el otro equipo en Mis proyectos › «Abrir copia».`);
+    } catch (e) { console.warn(e); notify("No se pudo guardar la copia de este proyecto."); }
+    finally { if (btn) { btn.disabled = false; btn.textContent = "💾 Copia"; } }
+  }
+  async function projImport(file) {
+    const say = (t) => { $("projImportTxt").textContent = t; };
+    try {
+      say("Abriendo la copia…");
+      const top = await file.slice(0, COPY_MAGIC.length + 12).text();
+      if (!top.startsWith(COPY_MAGIC)) { say("Ese archivo no es una copia de EDigital Videos (debe terminar en .edigital)."); return; }
+      const hl = parseInt(top.slice(COPY_MAGIC.length), 10), start = COPY_MAGIC.length + 12;
+      const head = JSON.parse(await file.slice(start, start + hl).text());
+      const newId = "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      let off = start + hl;
+      for (const f of head.files) {
+        const blob = file.slice(off, off + f.size, f.type); off += f.size;
+        say(`Guardando en esta computadora… (${Math.round(off / file.size * 100)}%)`);
+        const rec = { ...f, key: newId + ":" + f.id + ":" + f.kind, proj: newId, blob };
+        delete rec.size; delete rec.type;
+        try { await idb("files", "readwrite", (st) => st.put(rec)); }
+        catch (err) { if (/quota/i.test(String(err && err.name))) throw err; rec.blob = new Blob([await blob.arrayBuffer()], { type: f.type }); await idb("files", "readwrite", (st) => st.put(rec)); }
+      }
+      const rec = { ...head.rec, id: newId, updated: Date.now() };
+      await idb("projects", "readwrite", (st) => st.put(rec));
+      say(`✓ «${rec.name}» ya está en tus proyectos.`);
+      notify("🔁 Copia abierta. Ya puedes seguir editando.");
+      projOpen(newId);
+    } catch (e) { console.warn(e); say(/quota|space/i.test(String(e && (e.name + e.message))) ? "No hay espacio suficiente en este equipo para esa copia." : "No se pudo abrir esa copia. Prueba guardándola otra vez."); }
+  }
+  $("projImportFile").onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) projImport(f); };
   async function projOpen(id) {
     const rec = await idb("projects", "readonly", (st) => st.get(id)).catch(() => null);
     if (!rec) { notify("No se encontró ese proyecto."); return; }
@@ -7654,7 +7745,8 @@ window.EDV_openClass = (() => {
       const fmtName = r.fmt === "v" ? " · vertical" : r.fmt === "h" ? " · horizontal" : "";
       list.append(h("div", { class: "proj-item" + (proj.id === r.id ? " cur" : "") }, th,
         h("div", {}, h("div", { class: "proj-name" }, r.name), h("div", { class: "proj-meta" }, `${fmtT(r.dur || 0)}${fmtName} · ${r.clips.length} video${r.clips.length === 1 ? "" : "s"} · ${when}`)),
-        h("div", { class: "proj-btns" }, h("button", { class: "btn primary sm", onclick: () => (proj.id === r.id ? setView("editor") : projOpen(r.id)) }, proj.id === r.id ? "Abierto" : "Abrir"), del)));
+        h("div", { class: "proj-btns" }, h("button", { class: "btn primary sm", onclick: () => (proj.id === r.id ? setView("editor") : projOpen(r.id)) }, proj.id === r.id ? "Abierto" : "Abrir"),
+          h("button", { class: "btn sm", title: "Guarda una copia de este proyecto en un archivo, para abrirlo en otra computadora, en tu teléfono o en otro perfil de Chrome", onclick: (e) => projExport(r.id, e.currentTarget) }, "💾 Copia"), del)));
     }
     try {
       const est = navigator.storage && navigator.storage.estimate ? await navigator.storage.estimate() : null;
