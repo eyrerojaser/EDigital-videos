@@ -1174,6 +1174,8 @@ kbd { font: 500 .8em var(--mono); border: 1px solid var(--line); border-bottom-w
       <div class="tabpane" data-pane="text" hidden>
         <p class="tip">Agrega títulos y notas. Arrástralos sobre el video para moverlos.</p>
         <button class="btn sm" id="textAdd">＋ Agregar texto aquí</button>
+        <button class="btn sm" id="textAddBehind" style="margin-top:6px">🧍 Letras grandes detrás de mí</button>
+        <p class="tip" style="margin:4px 0 0">Para cuando sales en cámara: las letras quedan detrás de tu cuerpo, como un letrero a tu espalda.</p>
         <div class="list" id="textList" data-empty="Aún no hay textos."></div>
       </div>
 
@@ -2302,6 +2304,7 @@ window.EDV_openClass = (() => {
   // MediaPipe (de Google, gratis) separa tu figura del fondo directamente en tu computadora; nada sale a internet.
   // Se descarga una sola vez (unos 6 MB) la primera vez que lo usas.
   const SEG_BASE = "https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation@0.1.1675465747/";
+  let segSink = null; // si el editor está separando tu figura (letras detrás de ti), el resultado va para allá
   const vbg = { seg: null, loading: null, busy: false, bmp: null, canvas: null, small: null, bgImg: null, failed: false, nextAt: 0, slow: 0 };
   const BG_PRESETS = [
     { id: "blush", name: "Rosado", draw: (c, w, h) => { const g = c.createLinearGradient(0, 0, w, h); g.addColorStop(0, "#FBE3EC"); g.addColorStop(1, "#E9A9C3"); c.fillStyle = g; c.fillRect(0, 0, w, h); } },
@@ -2330,7 +2333,7 @@ window.EDV_openClass = (() => {
       await loadScript(SEG_BASE + "selfie_segmentation.js", () => !!window.SelfieSegmentation);
       const seg = new SelfieSegmentation({ locateFile: (f) => SEG_BASE + f });
       seg.setOptions({ modelSelection: 1, selfieMode: false });
-      seg.onResults(onSeg);
+      seg.onResults((r) => (segSink ? segSink(r) : onSeg(r)));
       await seg.initialize();
       vbg.seg = seg;
       vbgStatus("");
@@ -4667,6 +4670,9 @@ window.EDV_openClass = (() => {
         if (b.introOn && ms < im) drawIntro(W, H, ms > im - 500 ? (im - ms) / 500 : 1, c, b, F.layers.logoImg, F.layers.coverImg);
       }
     }
+    // Letras detrás de ti: se dibujan las letras y encima se vuelve a poner tu figura recortada
+    const behindTs = ed.texts.filter((t) => t.behind && t.clipId === clip.id && ct >= t.start - 0.04 && ct <= t.end && t.text.trim());
+    if (behindTs.length) drawBehind(c, W, H, behindTs, clip, ct);
     // Fotos, capturas y videos pequeños (encima del video, no se mueven con el zoom)
     syncOverlayVideos(clip, ct);
     for (const it of ed.images) {
@@ -4675,6 +4681,7 @@ window.EDV_openClass = (() => {
     }
     // Textos
     for (const t of ed.texts) {
+      if (t.behind) continue; // ya se dibujaron detrás de ti
       if (t.clipId !== clip.id || ct < t.start - 0.04 || ct > t.end || !t.text.trim()) continue;
       drawText(c, t, W, H, 1, animOf(t, ct, editing(t)));
     }
@@ -4728,9 +4735,13 @@ window.EDV_openClass = (() => {
     return h("label", {}, h("span", { class: "row-head" }, "Tipo de letra"), sel);
   }
   function textBox(c, t, W, H) {
-    const size = H * t.size / 100;
+    let size = H * t.size / 100;
     c.font = fontCss(t, size);
-    const lines = wrapLines(c, t.text, W * 0.86), lh = size * 1.2;
+    if (t.behind) { // letras grandes: se achican solas para que la palabra más larga quepa a lo ancho
+      const longest = Math.max(...t.text.split(/\s+/).map((wd) => c.measureText(wd).width), 1);
+      if (longest > W * 0.94) { size *= (W * 0.94) / longest; c.font = fontCss(t, size); }
+    }
+    const lines = wrapLines(c, t.text, W * (t.behind ? 0.94 : 0.86)), lh = size * (t.behind ? 1.0 : 1.2);
     const w = Math.max(...lines.map((l) => c.measureText(l).width)), hh = lines.length * lh;
     const pad = size * 0.35;
     return { lines, lh, size, w, hh, x: t.x * W - w / 2 - pad, y: t.y * H - hh / 2 - pad, bw: w + pad * 2, bh: hh + pad * 2 };
@@ -4763,6 +4774,56 @@ window.EDV_openClass = (() => {
     r.addEventListener("input", () => { let v = +r.value; if (Math.abs(v) < 3) v = 0; it.rot = v; out.textContent = v + "°"; ed.dirty = true; drawEditor(); });
     const straight = h("button", { class: "icon-btn", title: "Dejarlo derecho", onclick: () => { checkpoint(); it.rot = 0; ed.dirty = true; checkpoint(); renderAll(); drawEditor(); } }, "↺ Enderezar");
     return h("div", { style: "display:flex;gap:8px;align-items:center" }, h("label", { class: "range-row", style: "flex:1" }, "Girar", r, out), straight);
+  }
+  // ---------- 🧍 Letras detrás de ti ----------
+  // Usa el mismo separador de figura del Fondo virtual (MediaPipe, gratis, funciona en tu computadora).
+  const behind = { ready: false, failed: false, snap: null, person: null, mask: null, small: null, maskKey: "", sentKey: "", pending: false };
+  function ensureBehind() {
+    if (behind.ready || behind.failed) return;
+    if (!vbg.seg) notify("Preparando las letras detrás de ti… (la primera vez tarda unos segundos)");
+    ensureSeg().then(() => {
+      if (!vbg.seg) { behind.failed = true; notify("No se pudo preparar el separador de tu figura. Revisa tu internet y vuelve a intentarlo."); return; }
+      behind.ready = true; drawEditor();
+    });
+  }
+  function drawBehind(c, W, H, ts, clip, ct) {
+    // se trabaja con los píxeles reales del lienzo (puede ser más grande que W×H en pantallas nítidas)
+    const CW = c.canvas.width, CH = c.canvas.height;
+    if (!behind.snap || behind.snap.width !== CW || behind.snap.height !== CH) {
+      behind.snap = document.createElement("canvas"); behind.snap.width = CW; behind.snap.height = CH;
+      behind.person = document.createElement("canvas"); behind.person.width = CW; behind.person.height = CH;
+      const k = 512 / Math.max(CW, CH);
+      behind.small = document.createElement("canvas"); behind.small.width = Math.round(CW * k); behind.small.height = Math.round(CH * k);
+      behind.mask = document.createElement("canvas"); behind.mask.width = behind.small.width; behind.mask.height = behind.small.height;
+      behind.maskKey = "";
+    }
+    // 1) copia del cuadro tal como está (tu video, con zoom y todo)
+    behind.snap.getContext("2d").drawImage(c.canvas, 0, 0);
+    // 2) se pide separar tu figura de este cuadro (sin frenar el video: se usa la última que llegó)
+    const key = clip.id + ":" + ct.toFixed(2) + ":" + CW;
+    if (!behind.ready) ensureBehind();
+    else if (key !== behind.sentKey && !vbg.busy) {
+      behind.sentKey = key; vbg.busy = true;
+      behind.small.getContext("2d").drawImage(behind.snap, 0, 0, behind.small.width, behind.small.height);
+      segSink = (res) => { const m = behind.mask.getContext("2d"); m.clearRect(0, 0, behind.mask.width, behind.mask.height); m.drawImage(res.segmentationMask, 0, 0, behind.mask.width, behind.mask.height); behind.maskKey = key; };
+      vbg.seg.send({ image: behind.small }).catch(() => {}).finally(() => {
+        segSink = null; vbg.busy = false;
+        if (!ed.playing && !ed.exporting) drawEditor(); // en pausa: se vuelve a dibujar ya con tu figura exacta
+      });
+    }
+    // 3) las letras
+    for (const t of ts) drawText(c, t, W, H, 1, animOf(t, ct, editing(t)));
+    // 4) tu figura encima de las letras
+    if (behind.maskKey) {
+      const pc = behind.person.getContext("2d");
+      pc.save(); pc.clearRect(0, 0, CW, CH);
+      pc.imageSmoothingEnabled = true; pc.imageSmoothingQuality = "high";
+      pc.drawImage(behind.mask, 0, 0, CW, CH);
+      pc.globalCompositeOperation = "source-in";
+      pc.drawImage(behind.snap, 0, 0);
+      pc.restore();
+      c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.drawImage(behind.person, 0, 0); c.restore();
+    }
   }
   function drawText(c, t, W, H, a, A) {
     const b = textBox(c, t, W, H);
@@ -6064,6 +6125,7 @@ window.EDV_openClass = (() => {
     selectItem(kind, it.id);
   }
   $("textAdd").onclick = () => addItem("texts", () => ({ text: "Escribe tu texto", x: 0.5, y: 0.18, size: 7, color: "#FFFFFF", box: true }));
+  $("textAddBehind").onclick = () => { addItem("texts", () => ({ text: "ORGANÍZATE", x: 0.5, y: 0.4, size: 24, color: "#FFFFFF", box: false, behind: true, font: "bebas", anim: "up" }), 4); ensureBehind(); };
   $("zoomAdd").onclick = () => addItem("zooms", () => ({ x: 0.5, y: 0.5, scale: 1.8 }));
   $("markAdd").onclick = () => addItem("marks", () => ({ shape: "circle", x: 0.5, y: 0.5, r: 0.06, color: "#E05A93" }));
   $("markAddArrow").onclick = () => addItem("marks", () => ({ shape: "arrow", x: 0.5, y: 0.5, len: 0.16, ang: -45, color: "#E05A93" }));
@@ -6095,8 +6157,9 @@ window.EDV_openClass = (() => {
         ...COLORS.map(([col, name]) => h("button", { style: `background:${col}`, "aria-label": name, title: name, "aria-pressed": String(it.color === col),
           onclick: () => { it.color = col; ed.dirty = true; renderAll(); drawEditor(); } })));
       const box = h("label", { class: "check" }, h("input", { type: "checkbox", checked: it.box, onchange: (e) => { it.box = e.target.checked; ed.dirty = true; drawEditor(); } }), " Fondo detrás del texto");
+      const behindChk = h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!it.behind, onchange: (e) => { checkpoint(); it.behind = e.target.checked; if (it.behind) { it.box = false; if (it.size < 14) it.size = 24; ensureBehind(); } ed.dirty = true; checkpoint(); renderAll(); drawEditor(); } }), " 🧍 Detrás de mí (cuando sales en cámara)");
       list.append(itemCard("texts", it, (it.text.split("\n")[0] || "Texto").slice(0, 30),
-        [ta, fontPick(it), rangeRow("Tamaño", 3, 16, 0.5, it.size, "", (v) => (it.size = v)), sw, box, rotRow(it), animRow(it)]));
+        [ta, fontPick(it), rangeRow("Tamaño", 3, it.behind ? 45 : 16, 0.5, it.size, "", (v) => (it.size = v)), sw, behindChk, ...(it.behind ? [] : [box]), rotRow(it), animRow(it)]));
     }
   }
   // ✨ Zoom automático: se mira el video cuadro por cuadro (en chiquito) y donde algo cambia
