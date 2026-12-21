@@ -1339,6 +1339,14 @@ kbd { font: 500 .8em var(--mono); border: 1px solid var(--line); border-bottom-w
         <div class="gfx-labels" id="gfxLabels"></div>
         <div class="gfx-arrows" id="gfxArrows"></div>
         </details>
+        <details class="sec" data-sec="poll" open><summary>📊 Encuesta y pregunta</summary>
+          <p class="tip" style="margin:0 0 6px">Como los stickers de las historias de Instagram: invitan a comentar.</p>
+          <div class="seg" id="pollKind" style="margin-bottom:6px"><button data-v="poll" aria-pressed="true">Encuesta</button><button data-v="ask">Pregunta</button><button data-v="slider">Emoji</button></div>
+          <input type="text" id="pollQ" maxlength="70" placeholder="¿Tú también te pasa?" aria-label="Pregunta">
+          <div id="pollOpts" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px"><input type="text" id="pollA" maxlength="18" placeholder="Sí 🙋‍♀️" aria-label="Opción 1"><input type="text" id="pollB" maxlength="18" placeholder="No 🙅‍♀️" aria-label="Opción 2"></div>
+          <input type="text" id="pollEmoji" maxlength="4" placeholder="😍" aria-label="Emoji" style="margin-top:6px;width:5em" hidden>
+          <div class="btn-row" style="margin-top:6px"><button class="btn sm" id="pollAdd">＋ Poner aquí</button></div>
+        </details>
         <details class="sec" data-sec="lower"><summary>🪪 Cintillo con tu nombre</summary>
         <input type="text" id="lowName" maxlength="40" placeholder="Tu nombre" aria-label="Tu nombre">
         <input type="text" id="lowTitle" maxlength="50" placeholder="Tu negocio o lo que haces" aria-label="Tu negocio" style="margin-top:6px">
@@ -6858,6 +6866,62 @@ window.EDV_openClass = (() => {
     const im = new Image(); im.src = URL.createObjectURL(bl); await im.decode().catch(() => {});
     const wFrac = (base * Math.min(ed.W, ed.H)) / ed.W, x = 0.04 + wFrac / 2;
     addPhoto(bl, { base, dur: 5, item: { round: false, gfx: true, anim: "left", x: vert ? 0.5 : x, y: vert ? 0.72 : 0.84, label: "Cintillo · " + name } });
+  };
+  // ---------- 📊 Encuesta, pregunta y emoji (como los stickers de las historias) ----------
+  let pollKind = "poll";
+  document.querySelectorAll("#pollKind button").forEach((b) => b.addEventListener("click", () => {
+    pollKind = b.dataset.v; document.querySelectorAll("#pollKind button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    $("pollOpts").hidden = pollKind !== "poll"; $("pollOpts").style.display = pollKind === "poll" ? "grid" : "none"; $("pollEmoji").hidden = pollKind !== "slider";
+    $("pollQ").placeholder = pollKind === "ask" ? "Hazme una pregunta 💬" : pollKind === "slider" ? "¿Cuánto te gustó?" : "¿Tú también te pasa?";
+  }));
+  function wrapWords(c, text, maxW) {
+    const words = text.split(/\s+/), lines = []; let cur = "";
+    for (const w of words) { const t = cur ? cur + " " + w : w; if (c.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t; }
+    if (cur) lines.push(cur); return lines;
+  }
+  async function pollBlob(kind, q, a, b, emoji, color) {
+    const W = 900, F = '"Bricolage Grotesque", "Segoe UI", sans-serif';
+    const cv = document.createElement("canvas"), c = cv.getContext("2d");
+    c.font = `800 60px ${F}`;
+    const lines = wrapWords(c, q, W - 140).slice(0, 3);
+    const head = 70 + lines.length * 72, body = kind === "poll" ? 150 : kind === "ask" ? 150 : 140;
+    cv.width = W + 60; cv.height = head + body + 90;
+    const x0 = 30, y0 = 24, w = W, hgt = head + body + 30;
+    c.shadowColor = "rgba(0,0,0,.28)"; c.shadowBlur = 30; c.shadowOffsetY = 10;
+    c.fillStyle = "#FFFFFF"; roundRect(c, x0, y0, w, hgt, 44); c.fill(); c.shadowColor = "transparent";
+    if (kind === "ask") { // cabecera de color, como «Hazme una pregunta»
+      const g = c.createLinearGradient(x0, y0, x0 + w, y0 + head); g.addColorStop(0, color); g.addColorStop(1, "#F0A6C6");
+      c.save(); roundRect(c, x0, y0, w, head + 10, 44); c.clip(); c.fillStyle = g; c.fillRect(x0, y0, w, head + 10); c.restore();
+    }
+    c.textAlign = "center"; c.textBaseline = "middle"; c.font = `800 60px ${F}`;
+    c.fillStyle = kind === "ask" ? "#FFFFFF" : "#141013";
+    lines.forEach((l, i) => c.fillText(l, x0 + w / 2, y0 + 62 + i * 72));
+    const by = y0 + head + 20;
+    if (kind === "poll") {
+      const bw = (w - 90) / 2;
+      [[a, x0 + 30], [b, x0 + 60 + bw]].forEach(([t, bx]) => {
+        c.fillStyle = "#F6F0F3"; roundRect(c, bx, by, bw, 110, 30); c.fill();
+        c.fillStyle = color; c.font = `800 50px ${F}`; c.fillText(t, bx + bw / 2, by + 57);
+      });
+    } else if (kind === "ask") {
+      c.fillStyle = "#F2ECEF"; roundRect(c, x0 + 40, by + 10, w - 80, 100, 30); c.fill();
+      c.fillStyle = "#A89AA0"; c.font = `600 44px ${F}`; c.fillText("Escribe algo…", x0 + w / 2, by + 62);
+    } else {
+      const tx = x0 + 70, tw = w - 140, ty = by + 60;
+      const g = c.createLinearGradient(tx, 0, tx + tw, 0); g.addColorStop(0, "#F0A6C6"); g.addColorStop(1, color);
+      c.fillStyle = "#EEE6EA"; roundRect(c, tx, ty - 12, tw, 24, 12); c.fill();
+      c.fillStyle = g; roundRect(c, tx, ty - 12, tw * 0.7, 24, 12); c.fill();
+      c.font = `90px "Noto Color Emoji", "Segoe UI Emoji", "Apple Color Emoji", sans-serif`; c.fillText(emoji || "😍", tx + tw * 0.7, ty + 4);
+    }
+    return toBlob(cv);
+  }
+  $("pollAdd").onclick = async () => {
+    const q = $("pollQ").value.trim() || $("pollQ").placeholder;
+    const a = $("pollA").value.trim() || "Sí 🙋‍♀️", b = $("pollB").value.trim() || "No 🙅‍♀️", em = $("pollEmoji").value.trim() || "😍";
+    await loadFont("bricolage");
+    const bl = await pollBlob(pollKind, q, a, b, em, gfxColor);
+    const vert = ed.H > ed.W;
+    addPhoto(bl, { base: vert ? 0.78 : 0.5, dur: 4, item: { round: false, gfx: true, anim: "pop", x: 0.5, y: vert ? 0.62 : 0.5, label: (pollKind === "poll" ? "Encuesta · " : pollKind === "ask" ? "Pregunta · " : "Emoji · ") + q.slice(0, 24) } });
   };
   let carEvery = 3;
   document.querySelectorAll("#carEvery button").forEach((b) => b.addEventListener("click", () => { carEvery = +b.dataset.v; document.querySelectorAll("#carEvery button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); }));
