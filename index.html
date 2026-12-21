@@ -446,7 +446,7 @@ body.phone-cam > *:not(#pc):not(script):not(dialog) { display: none !important; 
 .tabs button { border: 1px solid var(--line); background: var(--soft); border-radius: 8px; padding: 7px 2px; font-size: .8rem; cursor: pointer; }
 .tabs button[aria-selected="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
 #edTabs button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 2px 6px; line-height: 1.1; transition: background .15s, transform .1s; }
-#edTabs button:hover { background: #fff; border-color: var(--accent); }
+#edTabs button:not([aria-selected="true"]):hover { background: #fff; border-color: var(--accent); }
 #edTabs button:active { transform: scale(.97); }
 #edTabs .ti { font-size: 1.05rem; line-height: 1; }
 .btn.magic { width: 100%; margin: 8px 0 2px; padding: 11px 12px; font-weight: 700; font-size: .95rem; color: #fff; border: 0; border-radius: 12px;
@@ -482,6 +482,26 @@ body.phone-cam > *:not(#pc):not(script):not(dialog) { display: none !important; 
 .item.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .item-head { display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: .9rem; }
 .item-head .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item.mini { padding: 6px 8px; cursor: pointer; background: var(--soft); }
+.ed-head-btns { flex-wrap: nowrap !important; }
+.ed-head-btns .btn { padding: 6px 8px; font-size: .78rem; white-space: nowrap; flex: 1 1 auto; min-width: 0; }
+#edPanel .seg-panel details.seg-more { width: 100%; }
+#edPanel .seg-panel details.seg-more > summary { cursor: pointer; font-size: .82rem; font-weight: 600; color: var(--accent); list-style: none; padding: 2px 0; }
+#edPanel .seg-panel details.seg-more > summary::-webkit-details-marker { display: none; }
+#edPanel .seg-panel details.seg-more[open] { display: flex; flex-direction: column; gap: 8px; }
+.item.mini:hover { border-color: var(--accent); background: #fff; }
+.item-when { font-size: .72rem; font-weight: 500; color: var(--muted, #7a6a71); white-space: nowrap; }
+.item details.more { border-top: 1px dashed var(--line); padding-top: 6px; display: flex; flex-direction: column; gap: 7px; }
+.item details.more > summary { cursor: pointer; font-size: .82rem; font-weight: 600; color: var(--accent); list-style: none; }
+.item details.more > summary::-webkit-details-marker { display: none; }
+.item details.more[open] > summary { margin-bottom: 6px; }
+.item .item-done { align-self: flex-end; }
+.tabpane details.sec { border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; margin: 8px 0; background: var(--panel); }
+.tabpane details.sec > summary { cursor: pointer; font-weight: 700; font-size: .86rem; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+.tabpane details.sec > summary::-webkit-details-marker { display: none; }
+.tabpane details.sec > summary::after { content: "▾"; color: var(--accent); transition: transform .2s; }
+.tabpane details.sec:not([open]) > summary::after { transform: rotate(-90deg); }
+.tabpane details.sec[open] > summary { margin-bottom: 8px; }
 .icon-btn { border: 1px solid var(--line); background: var(--soft); border-radius: 7px; padding: 3px 8px; cursor: pointer; font-size: .85rem; line-height: 1.4; }
 .icon-btn:disabled { opacity: .4; cursor: not-allowed; }
 .icon-btn.del { color: #C42F33; }
@@ -854,12 +874,14 @@ kbd { font: 500 .8em var(--mono); border: 1px solid var(--line); border-bottom-w
       <div class="seg-panel" id="segPanel" hidden>
         <span class="seg-title" id="segTitle">Parte seleccionada</span>
         <button class="btn seg-del" id="segDel" title="Quita este pedazo del video (puedes deshacerlo con ↶)">🗑 Eliminar esta parte</button>
+        <details class="seg-more" id="segMore"><summary>⚙️ Velocidad, volumen y mover esta parte</summary>
         <div class="seg-ctl"><span>Velocidad</span>
           <div class="seg" id="segSpeed"><button data-v="0.5">0.5×</button><button data-v="1">1×</button><button data-v="1.5">1.5×</button><button data-v="2">2×</button><button data-v="3">3×</button></div></div>
         <div class="seg-ctl"><label class="range-row" style="flex:1">Volumen <input type="range" id="segVol" min="0" max="200" step="5" value="100"><output id="segVolOut">100%</output></label>
           <button class="icon-btn" id="segMute">Silenciar</button></div>
         <div class="seg-ctl"><span>Mover esta parte</span>
           <div class="seg" id="segMove"><button data-v="first" title="Ponerla al principio del video">⏮ Al principio</button><button data-v="prev" title="Un lugar antes">◀ Antes</button><button data-v="next" title="Un lugar después">Después ▶</button><button data-v="last" title="Ponerla al final del video">Al final ⏭</button></div></div>
+        </details>
       </div>
     </section>
   </section>
@@ -1082,7 +1104,7 @@ kbd { font: 500 .8em var(--mono); border: 1px solid var(--line); border-bottom-w
     <div class="group">
       <div class="btn-row" style="justify-content:space-between;align-items:center">
         <h2 style="margin:0">Editor</h2>
-        <div class="btn-row" style="gap:6px"><button class="btn sm" id="edProjects" title="Ver y abrir tus proyectos guardados">📂 Proyectos</button><button class="btn sm" id="edDiscard" title="Borra TODO este video y su edición. Para quitar solo un pedazo usa «Dividir» y «Eliminar» abajo del video.">🗑 Borrar todo</button><button class="btn sm" id="edBackRec" title="Graba otro video y súmalo a esta edición">● Grabar otro</button></div>
+        <div class="btn-row ed-head-btns" style="gap:6px"><button class="btn sm" id="edProjects" title="Ver y abrir tus proyectos guardados">📂 Proyectos</button><button class="btn sm" id="edDiscard" title="Borra TODO este video y su edición. Para quitar solo un pedazo usa «Dividir» y «Eliminar» abajo del video.">🗑 Borrar todo</button><button class="btn sm" id="edBackRec" title="Graba otro video y súmalo a esta edición">● Grabar otro</button></div>
       </div>
       <div class="proj-cur"><input id="projName" aria-label="Nombre del proyecto" maxlength="80" placeholder="Nombre del proyecto"><span class="proj-saved" id="projSaved"></span></div>
       <button class="btn magic" id="magicDo" title="Voz de estudio, quitar silencios, zoom automático, subtítulos estilo Reels y tu cierre, todo de una vez">✨ Mejorar con un toque</button>
@@ -1108,16 +1130,14 @@ kbd { font: 500 .8em var(--mono); border: 1px solid var(--line); border-bottom-w
             <button data-d="ig"><span class="di">📷</span><b>Instagram</b><small>Vertical con marco</small></button>
           </div>
         </div>
-        <div class="vf-box">
-          <h3>🎨 Estilos de un toque</h3>
+        <details class="sec" data-sec="styles" open><summary>🎨 Estilos de un toque</summary>
           <p class="tip" style="margin:0 0 6px">Cambian juntos las letras, los colores de los subtítulos, tu cierre y (en vertical) el marco. Después puedes ajustar lo que quieras.</p>
           <div class="style-grid" id="styleGrid"></div>
-        </div>
+        </details>
         <div class="row"><span class="row-head">Formato del video final</span>
           <div class="seg" id="outFmt"><button data-v="auto" aria-pressed="true">Como el 1.º</button><button data-v="h" aria-pressed="false">Horizontal</button><button data-v="v" aria-pressed="false">Vertical</button></div></div>
         <p class="tip" id="outInfo"></p>
-        <div class="vf-box" id="mfBox">
-          <h3>🖼 Marco para todo el video</h3>
+        <details class="sec" data-sec="frame" open id="mfBox"><summary>🖼 Marco para todo el video</summary>
           <p class="tip" style="margin:0 0 6px">Tu video completo dentro de un marco, sobre un fondo bonito. Ideal para Instagram: elige <b>Vertical</b> arriba y luego el marco.</p>
           <div class="anim-seg frame-seg" id="mfKind"></div>
           <div id="mfOpts" hidden>
@@ -1129,7 +1149,7 @@ kbd { font: 500 .8em var(--mono); border: 1px solid var(--line); border-bottom-w
             <label class="range-row" style="margin-top:6px">Tamaño <input type="range" id="mfSize" min="60" max="100" step="1" value="88"><output id="mfSizeOut">88%</output></label>
             <div style="display:flex;gap:8px;align-items:center;margin-top:6px"><label class="range-row" style="flex:1;min-width:0">Girar <input type="range" id="mfRot" min="-15" max="15" step="1" value="0" style="min-width:0;flex:1 1 60px;width:auto"><output id="mfRotOut">0°</output></label><button class="icon-btn" id="mfStraight" title="Dejarlo derecho" style="white-space:nowrap">↺ Enderezar</button></div>
           </div>
-        </div>
+        </details>
         <div id="vfBox" class="vf-box" hidden>
           <h3>Encuadre vertical</h3>
           <p class="tip" id="vfWhich"></p>
@@ -1146,13 +1166,12 @@ kbd { font: 500 .8em var(--mono); border: 1px solid var(--line); border-bottom-w
           </div>
           <p class="tip" id="vfNoLayers" hidden>Este video no tiene la cámara guardada aparte (se grabó antes de esta mejora o lo subiste de tu computadora), así que la burbuja se queda donde estaba. Puedes encuadrarlo y acercarlo igual.</p>
         </div>
-        <div class="vf-box" id="clipsBox">
-          <h3>🎞 Videos de este proyecto</h3>
+        <details class="sec" data-sec="clips" open id="clipsBox"><summary>🎞 Videos de este proyecto</summary>
           <p class="tip" style="margin:0 0 6px">Une varias grabaciones en un solo video. Se reproducen en este orden.</p>
           <div class="list" id="clipList" data-empty="Todavía no hay videos."></div>
           <label class="btn sm" for="addFile" style="cursor:pointer" title="Suma al final otro video que ya tienes guardado">＋ Sumar otro video que ya tienes guardado</label>
           <input type="file" id="addFile" accept="video/mp4,video/webm,video/quicktime,video/*" multiple hidden>
-        </div>
+        </details>
       </div>
 
       <div class="tabpane" data-pane="cut" hidden>
@@ -1244,8 +1263,7 @@ kbd { font: 500 .8em var(--mono); border: 1px solid var(--line); border-bottom-w
       <div class="tabpane" data-pane="text" hidden>
         <p class="tip">Agrega títulos y notas. Arrástralos sobre el video para moverlos.</p>
         <button class="btn sm" id="textAdd">＋ Agregar texto aquí</button>
-        <button class="btn sm" id="textAddBehind" style="margin-top:6px">🧍 Letras grandes detrás de mí</button>
-        <p class="tip" style="margin:4px 0 0">Para cuando sales en cámara: las letras quedan detrás de tu cuerpo, como un letrero a tu espalda.</p>
+        <button class="btn sm" id="textAddBehind" style="margin-top:6px" title="Para cuando sales en cámara: las letras quedan detrás de tu cuerpo, como un letrero a tu espalda">🧍 Letras grandes detrás de mí</button>
         <div class="list" id="textList" data-empty="Aún no hay textos."></div>
       </div>
 
@@ -1270,14 +1288,14 @@ kbd { font: 500 .8em var(--mono); border: 1px solid var(--line); border-bottom-w
       </div>
 
       <div class="tabpane" data-pane="photo" hidden>
-        <p class="tip">Fotos, tu logo, íconos y etiquetas que aparecen en el momento donde está el cursor rojo. Arrástralos sobre el video para moverlos y usa la esquina dorada para el tamaño. Cada uno puede entrar suave, saltando o deslizándose.</p>
+        <p class="tip">Aparecen donde está el cursor rojo. Arrástralos sobre el video para moverlos; la esquina dorada cambia el tamaño.</p>
         <label class="btn sm" for="photoFile" style="cursor:pointer">＋ Agregar foto, logo o captura</label>
         <input type="file" id="photoFile" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
-        <label class="btn sm" for="ovVidFile" style="cursor:pointer;margin-top:6px">🎬 Agregar video pequeño encima</label>
+        <label class="btn sm" for="ovVidFile" style="cursor:pointer;margin-top:6px" title="Otro video tuyo (por ejemplo, el calendario poniendo las citas) en una ventanita encima de este">🎬 Agregar video pequeño encima</label>
         <input type="file" id="ovVidFile" accept="video/*" hidden>
-        <p class="tip" style="margin:4px 0 0">Otro video tuyo (por ejemplo, el calendario poniendo las citas) en una ventanita encima de este. Muévelo, cámbiale el tamaño y elige cuándo aparece, igual que una foto.</p>
-        <p class="tip" style="margin:4px 0 0">Atajo: captura con <b>Windows + Shift + S</b> y pégala aquí con <b>Ctrl + V</b>.</p>
-        <h3>📁 Mis gráficos</h3>
+                <p class="tip" style="margin:4px 0 0">💡 Captura con <b>Win + Shift + S</b> y pégala con <b>Ctrl + V</b>.</p>
+        <div class="list" id="photoList" data-empty="Aún no hay nada en tu video." style="margin-top:8px"></div>
+        <details class="sec" data-sec="lib"><summary>📁 Mis gráficos (tu carpeta)</summary>
         <div class="lib-drop" id="libDrop">
           <p class="tip" style="margin:0 0 6px">Tu carpeta: sube una vez tus stickers, logos y diseños de Canva y quedan guardados para todos tus videos. Toca uno para ponerlo en el momento del cursor rojo. También puedes arrastrarlos aquí.</p>
           <label class="btn sm" for="libFiles" style="cursor:pointer">＋ Subir a mi carpeta</label>
@@ -1288,25 +1306,28 @@ kbd { font: 500 .8em var(--mono); border: 1px solid var(--line); border-bottom-w
         <details style="margin-top:6px"><summary>¿Cómo los paso desde Canva o desde mi teléfono?</summary>
           <p class="tip" style="margin:6px 0 0"><b>Canva:</b> Compartir › Descargar › Tipo <b>PNG</b>. Marca <b>Fondo transparente</b> (Canva Pro) para que se vea solo el sticker, sin el cuadro blanco. Luego súbelo aquí desde Descargas.<br><b>Teléfono:</b> conéctalo con el código QR y toca <b>Enviar una foto o video a la computadora</b>: las imágenes llegan directo a esta carpeta. Si editas desde el teléfono, súbelos aquí mismo desde tu galería.</p>
         </details>
-        <h3>Íconos</h3>
+        </details>
+        <details class="sec" data-sec="emoji"><summary>😀 Íconos</summary>
         <div class="gfx-grid" id="gfxEmoji"></div>
-        <h3>Etiquetas y flechas</h3>
+        </details>
+        <details class="sec" data-sec="labels"><summary>🏷️ Etiquetas y flechas</summary>
         <div class="row"><span class="row-head">Color</span><div class="swatches" id="gfxColor">
           <button data-v="#C9437E" style="background:#C9437E" aria-label="Fucsia"></button><button data-v="#F0A6C6" style="background:#F0A6C6" aria-label="Rosa"></button><button data-v="#D9B98C" style="background:#D9B98C" aria-label="Dorado"></button><button data-v="#FFD43B" style="background:#FFD43B" aria-label="Amarillo"></button><button data-v="#E0353A" style="background:#E0353A" aria-label="Rojo"></button><button data-v="#22C55E" style="background:#22C55E" aria-label="Verde"></button><button data-v="#141013" style="background:#141013" aria-label="Negro"></button>
         </div></div>
         <div class="gfx-labels" id="gfxLabels"></div>
         <div class="gfx-arrows" id="gfxArrows"></div>
-        <h3>Cintillo con tu nombre</h3>
+        </details>
+        <details class="sec" data-sec="lower"><summary>🪪 Cintillo con tu nombre</summary>
         <input type="text" id="lowName" maxlength="40" placeholder="Tu nombre" aria-label="Tu nombre">
         <input type="text" id="lowTitle" maxlength="50" placeholder="Tu negocio o lo que haces" aria-label="Tu negocio" style="margin-top:6px">
         <div class="btn-row" style="margin-top:6px"><button class="btn sm" id="lowAdd">＋ Poner cintillo aquí</button></div>
-        <h3>Imágenes que cambian solas</h3>
+        </details>
+        <details class="sec" data-sec="car"><summary>🔁 Imágenes que cambian solas</summary>
         <p class="tip" style="margin:0 0 6px">Elige varias fotos (por ejemplo, tus productos) y se van turnando en el mismo lugar desde el cursor rojo.</p>
         <div class="row"><span class="row-head">Cambian cada</span><div class="seg" id="carEvery"><button data-v="2">2 s</button><button data-v="3" aria-pressed="true">3 s</button><button data-v="5">5 s</button></div></div>
         <label class="btn sm" for="carFiles" style="cursor:pointer">＋ Elegir fotos para el carrusel</label>
         <input type="file" id="carFiles" accept="image/png,image/jpeg,image/webp" multiple hidden>
-        <h3>En tu video</h3>
-        <div class="list" id="photoList" data-empty="Aún no hay gráficos."></div>
+        </details>
       </div>
 
       <div class="tabpane" data-pane="export" hidden>
@@ -4894,7 +4915,8 @@ window.EDV_openClass = (() => {
     const r = h("input", { type: "range", min: -180, max: 180, step: 1, value: it.rot || 0, "aria-label": "Girar" });
     r.addEventListener("input", () => { let v = +r.value; if (Math.abs(v) < 3) v = 0; it.rot = v; out.textContent = v + "°"; ed.dirty = true; drawEditor(); });
     const straight = h("button", { class: "icon-btn", title: "Dejarlo derecho", onclick: () => { checkpoint(); it.rot = 0; ed.dirty = true; checkpoint(); renderAll(); drawEditor(); } }, "↺ Enderezar");
-    return h("div", { style: "display:flex;gap:8px;align-items:center" }, h("label", { class: "range-row", style: "flex:1" }, "Girar", r, out), straight);
+    const row = h("div", { style: "display:flex;gap:8px;align-items:center" }, h("label", { class: "range-row", style: "flex:1" }, "Girar", r, out), straight);
+    row._adv = true; return row;
   }
   // ---------- 🧍 Letras detrás de ti ----------
   // Usa el mismo separador de figura del Fondo virtual (MediaPipe, gratis, funciona en tu computadora).
@@ -6371,13 +6393,25 @@ window.EDV_openClass = (() => {
   $("markAddArrow").onclick = () => addItem("marks", () => ({ shape: "arrow", x: 0.5, y: 0.5, len: 0.16, ang: -45, color: "#E05A93" }));
   $("markAddBox").onclick = () => addItem("marks", () => ({ shape: "box", x: 0.5, y: 0.5, w: 0.3, h: 0.18, color: "#E05A93" }));
   $("markAddHl").onclick = () => addItem("marks", () => ({ shape: "hl", x: 0.5, y: 0.5, w: 0.3, h: 0.06, color: "#FFD43B" }));
+  // Tarjetas tipo acordeón: solo la que estás editando se abre; las demás quedan en una línea.
+  // Lo menos usado (girar, cómo entra y sale) va dentro de «Más opciones».
+  let moreOpen = false; try { moreOpen = localStorage.getItem("edigital-more") === "1"; } catch {}
   function itemCard(kind, it, title, body) {
     const clip = clipById(it.clipId);
     const on = ed.sel && ed.sel.id === it.id;
-    const card = h("div", { class: "item" + (on ? " on" : "") },
-      h("div", { class: "item-head" }, goBtn(clip, it.start), h("span", { class: "grow" }, title),
-        delBtn(() => { ed[kind] = ed[kind].filter((x) => x !== it); if (on) ed.sel = null; ed.dirty = true; renderAll(); drawEditor(); })),
-      ...body, timeRows(it, clip, kind === "reels" ? 120 : 20));
+    const head = h("div", { class: "item-head" }, goBtn(clip, it.start), h("span", { class: "grow" }, title),
+      h("span", { class: "item-when" }, (() => { const o = toOut(clip, it.start); return o == null ? "" : `${Math.floor(o / 60)}:${String(Math.floor(o % 60)).padStart(2, "0")}` + " · " + Math.max(0.1, it.end - it.start).toFixed(1).replace(/\.0$/, "") + " s"; })()),
+      delBtn(() => { ed[kind] = ed[kind].filter((x) => x !== it); if (on) ed.sel = null; ed.dirty = true; renderAll(); drawEditor(); }));
+    if (!on) {
+      const card = h("div", { class: "item mini", title: "Toca para editarlo" }, head);
+      card.addEventListener("click", (e) => { if (!e.target.closest("button")) selectItem(kind, it.id); });
+      return card;
+    }
+    const basic = body.filter((e) => e && !e._adv), adv = body.filter((e) => e && e._adv);
+    const more = adv.length ? h("details", { class: "more", ...(moreOpen ? { open: "" } : {}) }, h("summary", {}, "⚙️ Más opciones (girar, cómo entra y sale)"), ...adv) : null;
+    if (more) more.addEventListener("toggle", () => { moreOpen = more.open; try { localStorage.setItem("edigital-more", moreOpen ? "1" : "0"); } catch {} });
+    const card = h("div", { class: "item on" }, head, ...basic, timeRows(it, clip, kind === "reels" ? 120 : 20), ...(more ? [more] : []),
+      h("button", { class: "btn sm item-done", onclick: (e) => { e.stopPropagation(); ed.sel = null; renderAll(); drawEditor(); } }, "✓ Listo"));
     card.addEventListener("pointerdown", (e) => { if (!on && !e.target.closest("button")) selectItem(kind, it.id); }, true);
     return card;
   }
@@ -6968,9 +7002,10 @@ window.EDV_openClass = (() => {
   }
   const ANIMS = [["fade", "Suave"], ["pop", "Salta"], ["left", "Desliza ←"], ["up", "Sube ↑"], ["pulse", "Late"]];
   function animRow(it) {
-    return h("div", {}, h("span", { class: "row-head" }, "Cómo entra y sale"),
+    const row = h("div", {}, h("span", { class: "row-head" }, "Cómo entra y sale"),
       h("div", { class: "anim-seg" }, ...ANIMS.map(([v, l]) => h("button", { "aria-pressed": String((it.anim || "fade") === v),
         onclick: () => { checkpoint(); it.anim = v; ed.dirty = true; checkpoint(); renderAll(); previewAnim(it); } }, l))));
+    row._adv = true; return row;
   }
   // Muestra la animación: reproduce desde un poquito antes de que aparezca
   async function previewAnim(it) {
@@ -7340,6 +7375,14 @@ window.EDV_openClass = (() => {
   }
 
   // ---------- Abrir y cerrar el editor ----------
+  // Secciones plegables: se recuerda cuáles dejaste abiertas
+  (function secMemory() {
+    let st = {}; try { st = JSON.parse(localStorage.getItem("edigital-secs") || "{}"); } catch {}
+    document.querySelectorAll("details.sec[data-sec]").forEach((d) => {
+      if (st[d.dataset.sec] != null) d.open = st[d.dataset.sec];
+      d.addEventListener("toggle", () => { st[d.dataset.sec] = d.open; try { localStorage.setItem("edigital-secs", JSON.stringify(st)); } catch {} });
+    });
+  })();
   function renderAll() {
     if (!ed.open) return;
     renderVideos(); renderCut(); renderVoice(); renderMusic(); renderOutro(); renderReels(); renderSubs(); renderTexts(); renderZooms(); renderMarks(); renderPhotos(); renderMainFrame(); renderExport(); renderTimeline();
