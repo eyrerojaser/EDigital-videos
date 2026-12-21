@@ -1084,6 +1084,7 @@ kbd { font: 500 .8em var(--mono); border: 1px solid var(--line); border-bottom-w
           <div id="mfOpts" hidden>
             <span class="row-head" style="margin-top:8px">Fondo</span>
             <div class="anim-seg frame-seg" id="mfBg"></div>
+            <div id="mfPola"></div>
             <input type="text" id="mfCap" maxlength="90" placeholder="Texto del marco (opcional)" aria-label="Texto del marco" style="margin-top:6px">
             <input type="text" id="mfUser" maxlength="30" placeholder="@tuusuario" aria-label="Tu usuario" hidden>
             <label class="range-row" style="margin-top:6px">Tamaño <input type="range" id="mfSize" min="60" max="100" step="1" value="88"><output id="mfSizeOut">88%</output></label>
@@ -4670,7 +4671,7 @@ window.EDV_openClass = (() => {
     c.save();
     if (MF) { // el marco va debajo del video (y gira un poquito si es Polaroid)
       if (F.rot) { const cx = F.D.x + F.D.w / 2, cy = F.D.y + F.D.h / 2; c.translate(cx, cy); c.rotate(F.rot); c.translate(-cx, -cy); }
-      drawMarco(c, { frame: MF.kind, cap: MF.cap, user: MF.user }, F.D, base);
+      drawMarco(c, { frame: MF.kind, cap: MF.cap, user: MF.user, pcol: MF.pcol, tape: MF.tape }, F.D, base);
       if (MF.kind === "phone") { roundRect(c, F.D.x, F.D.y, F.D.w, F.D.h, F.D.w * 0.08); c.clip(); }
       else if (MF.kind === "round" || MF.kind === "white") { roundRect(c, F.D.x, F.D.y, F.D.w, F.D.h, base * 0.014); c.clip(); }
       else if (MF.kind === "story") { roundRect(c, F.D.x, F.D.y, F.D.w, F.D.h, F.D.w * 0.04); c.clip(); }
@@ -6513,6 +6514,13 @@ window.EDV_openClass = (() => {
   }
   // Marcos para fotos y videos pequeños
   const FRAMES = [["none", "Sin marco"], ["round", "Redondeado"], ["polaroid", "📷 Polaroid"], ["phone", "📱 Teléfono"], ["gold", "✨ Dorado"], ["white", "Borde blanco"], ["post", "▢ Publicación"], ["story", "▯ Historia"]];
+  const POLA_COLORS = [["white", "Blanco", "#FBF8F3", "#3A2A31"], ["pink", "Rosado", "#F7D3E2", "#7A2E52"], ["cream", "Crema", "#F1E4CC", "#5A4330"], ["kraft", "Papel kraft", "#C9A47A", "#3B2A1C"], ["black", "Negro", "#1E1A1C", "#F7D3E2"], ["gold", "Dorado", "#D9B98C", "#3A2A31"]];
+  function polaRow(obj, onChange) {
+    return h("div", {}, h("span", { class: "row-head" }, "Color del Polaroid"),
+      h("div", { class: "anim-seg frame-seg" }, ...POLA_COLORS.map(([v, l, bg]) => h("button", { "aria-pressed": String((obj.pcol || "white") === v),
+        onclick: () => { checkpoint(); obj.pcol = v; ed.dirty = true; checkpoint(); onChange(); } }, h("span", { style: `display:inline-block;width:10px;height:10px;border-radius:50%;background:${bg};border:1px solid #0002;margin-right:4px;vertical-align:-1px` }), l))),
+      h("label", { class: "check", style: "margin-top:6px" }, h("input", { type: "checkbox", checked: !!obj.tape, onchange: (e) => { checkpoint(); obj.tape = e.target.checked; ed.dirty = true; checkpoint(); onChange(); } }), " 🎀 Con cinta adhesiva arriba"));
+  }
   const igUser = (it) => ((it.user ?? (ed.outro && ed.outro.handle) ?? "") || "@tuusuario").trim();
   // íconos sencillos dibujados a mano (corazón, globito, avioncito, guardar)
   function igIcons(c, x, y, s, col) {
@@ -6543,13 +6551,20 @@ window.EDV_openClass = (() => {
     c.shadowColor = "rgba(0,0,0,.35)"; c.shadowBlur = base * 0.025; c.shadowOffsetY = base * 0.008;
     if (f === "polaroid") {
       const p = w * 0.055, pb = w * 0.24;
-      c.fillStyle = "#FBF8F3"; c.fillRect(r.x - p, r.y - p, w + p * 2, r.h + p + pb);
+      const PC = POLA_COLORS.find((x) => x[0] === (it.pcol || "white")) || POLA_COLORS[0];
+      c.fillStyle = PC[2]; c.fillRect(r.x - p, r.y - p, w + p * 2, r.h + p + pb);
       c.shadowColor = "transparent";
+      if (it.tape) { // cinta adhesiva arriba, un poquito torcida
+        c.save(); c.translate(r.x + w / 2, r.y - p); c.rotate(-0.05);
+        c.fillStyle = "rgba(240,166,198,.78)"; c.fillRect(-w * 0.16, -p * 0.9, w * 0.32, p * 1.8);
+        c.fillStyle = "rgba(255,255,255,.35)"; for (let k = -2; k <= 2; k++) c.fillRect(k * w * 0.06 - w * 0.008, -p * 0.9, w * 0.016, p * 1.8);
+        c.restore();
+      }
       const cap = (it.cap || "").trim();
       if (cap) {
         let fs = pb * 0.42; c.font = `700 ${fs}px "Caveat", "Segoe Print", cursive`;
         const tw = c.measureText(cap).width; if (tw > w * 0.95) { fs *= (w * 0.95) / tw; c.font = `700 ${fs}px "Caveat", "Segoe Print", cursive`; }
-        c.fillStyle = "#3A2A31"; c.textAlign = "center"; c.textBaseline = "middle";
+        c.fillStyle = PC[3]; c.textAlign = "center"; c.textBaseline = "middle";
         c.fillText(cap, r.x + w / 2, r.y + r.h + pb * 0.5);
       }
     } else if (f === "phone") {
@@ -6635,6 +6650,8 @@ window.EDV_openClass = (() => {
       checkpoint(); MF.bg = v; ed.dirty = true; checkpoint(); renderMainFrame(); drawEditor();
     } }, l));
     $("mfOpts").hidden = MF.kind === "none";
+    const pl = $("mfPola"); pl.textContent = "";
+    if (MF.kind === "polaroid") pl.append(polaRow(MF, () => { renderMainFrame(); drawEditor(); }));
     const capOk = MF.kind === "polaroid" || MF.kind === "post" || MF.kind === "story";
     $("mfCap").hidden = !capOk;
     $("mfCap").placeholder = MF.kind === "polaroid" ? "Texto escrito abajo (opcional)" : MF.kind === "post" ? "Tu texto debajo (opcional)" : "Texto de la cajita (opcional)";
@@ -6731,6 +6748,7 @@ window.EDV_openClass = (() => {
           cIn.addEventListener("input", () => { it.cap = cIn.value; ed.dirty = true; drawEditor(); });
           body.push(uIn, cIn, h("p", { class: "tip", style: "margin:0" }, "Tu logo sale en la foto redonda (súbelo en Mi marca)."));
         }
+        if (marcoOf(it) === "polaroid") body.push(polaRow(it, () => { renderAll(); drawEditor(); }));
         if (marcoOf(it) === "polaroid") {
           const capIn = h("input", { type: "text", maxlength: 40, placeholder: "Escribe algo abajo (opcional)", value: it.cap || "", "aria-label": "Texto del Polaroid" });
           capIn.addEventListener("input", () => { it.cap = capIn.value; ed.dirty = true; drawEditor(); });
