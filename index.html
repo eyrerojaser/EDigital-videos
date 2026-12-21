@@ -459,6 +459,8 @@ body.phone-cam > *:not(#pc):not(script):not(dialog) { display: none !important; 
 .magic-res li { display: flex; gap: 6px; align-items: baseline; }
 .magic-res li .st { flex: 0 0 1.2em; }
 .magic-res .btn-row { margin: 0; }
+.asr-bar { height: 8px; border-radius: 6px; background: var(--soft); border: 1px solid var(--line); overflow: hidden; margin-top: 8px; }
+.asr-bar > div { height: 100%; width: 0; background: linear-gradient(90deg, #C9437E, #E05A93); transition: width .3s; }
 .dest-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .dest-grid button, .style-grid button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 9px 4px; border: 1px solid var(--line); background: var(--soft); border-radius: 12px; cursor: pointer; color: inherit; font: inherit; text-align: center; transition: border-color .15s, box-shadow .15s, transform .1s; }
 .dest-grid button:hover, .style-grid button:hover { border-color: var(--accent); background: #fff; }
@@ -1193,6 +1195,14 @@ kbd { font: 500 .8em var(--mono); border: 1px solid var(--line); border-bottom-w
       </div>
       <div class="tabpane" data-pane="subs" hidden>
         <label class="check"><input type="checkbox" id="capShow" checked> Mostrar subtítulos en el video</label>
+        <div class="vf-box asr-box">
+          <h3>🪄 Crear subtítulos de este video</h3>
+          <p class="tip" style="margin:0 0 6px">Para videos que ya grabaste o que subiste. La app escucha tu voz y escribe los subtítulos sola, aquí en tu computadora (gratis, no sube tu video a ningún lado).</p>
+          <div class="seg" id="asrQ" style="margin-bottom:6px"><button data-v="base" aria-pressed="true">Rápido</button><button data-v="small" aria-pressed="false">Más preciso (más lento)</button></div>
+          <div class="btn-row"><button class="btn primary" id="asrDo">🪄 Crear subtítulos</button><button class="btn sm" id="asrStop" hidden>Detener</button></div>
+          <div class="asr-bar" id="asrBarBox" hidden><div id="asrBar"></div></div>
+          <p class="tip" id="asrTxt" style="margin:4px 0 0"></p>
+        </div>
         <div class="row"><span class="row-head">Idioma en que hablas</span>
           <div class="seg" id="capLangEd"><button data-v="es" aria-pressed="true">Español</button><button data-v="en" aria-pressed="false">English</button></div></div>
         <div class="btn-row"><button class="btn sm" id="capTranslate">Traducir al inglés</button></div>
@@ -3923,7 +3933,7 @@ window.EDV_openClass = (() => {
       note.zoom = n ? `${n} zoom${n === 1 ? "" : "s"}` : "no hacía falta"; return n > 0;
     });
     await run("subs", () => {
-      if (!ed.clips.some((c) => c.captions && c.captions.length)) { note.subs = "este video no tiene subtítulos (actívalos al grabar en «Crear subtítulos mientras grabo»)"; return false; }
+      if (!ed.clips.some((c) => c.captions && c.captions.length)) { note.subs = "este video no tiene subtítulos: créalos en la pestaña 💬 Subtítulos › 🪄 Crear subtítulos"; return false; }
       ed.capShow = true; ed.capStyle = "reels"; ed.dirty = true; renderSubs(); drawEditor();
     });
     await run("outro", () => { if (ed.outro.on) { note.outro = "ya estaba"; return; } ed.outro.on = true; outroChanged(true); });
@@ -6063,6 +6073,122 @@ window.EDV_openClass = (() => {
     return out.sort((x, y) => x.o - y.o);
   }
   function capLang() { return (ed.clips[0] && ed.clips[0].lang) || "es"; }
+  // ---------- 🪄 Crear subtítulos después (Whisper, gratis, en tu computadora) ----------
+  // Usa Transformers.js con el modelo Whisper. La primera vez descarga el modelo (base ≈ 80 MB, preciso ≈ 250 MB)
+  // y el navegador lo guarda; las siguientes veces ya no descarga nada. Corre en un "trabajador" para no congelar la página.
+  const ASR_LIB = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.0.2/dist/transformers.min.js";
+  const ASR_WORKER = `
+    let pipe = null, cur = "";
+    self.onmessage = async (e) => {
+      const m = e.data;
+      try {
+        if (m.type === "load") {
+          if (pipe && cur === m.model) { self.postMessage({ type: "ready" }); return; }
+          const T = await import(m.lib);
+          T.env.allowLocalModels = false;
+          let dev = "wasm";
+          try { if (m.gpu && self.navigator.gpu && await self.navigator.gpu.requestAdapter()) dev = "webgpu"; } catch {}
+          const opts = { device: dev, progress_callback: (p) => { if (p.status === "progress") self.postMessage({ type: "dl", file: p.file, loaded: p.loaded, total: p.total }); } };
+          opts.dtype = dev === "webgpu" ? { encoder_model: "fp32", decoder_model_merged: "q4" } : "q8";
+          try { pipe = await T.pipeline("automatic-speech-recognition", m.model, opts); }
+          catch (err) { if (dev !== "webgpu") throw err; opts.device = "wasm"; opts.dtype = "q8"; dev = "wasm"; pipe = await T.pipeline("automatic-speech-recognition", m.model, opts); }
+          cur = m.model; self.postMessage({ type: "ready", dev });
+        } else if (m.type === "run") {
+          const out = await pipe(m.audio, { language: m.lang, task: "transcribe", return_timestamps: true, chunk_length_s: 30, stride_length_s: 4 });
+          self.postMessage({ type: "done", id: m.id, chunks: out.chunks || [{ timestamp: [0, m.audio.length / 16000], text: out.text || "" }] });
+        }
+      } catch (err) { self.postMessage({ type: "error", id: m.id, msg: String(err && err.message || err) }); }
+    };`;
+  const asr = { w: null, busy: false, stop: false, q: "base", wait: null };
+  try { asr.q = localStorage.getItem("edigital-asr-q") || "base"; } catch {}
+  function asrWorker() {
+    if (asr.w) return asr.w;
+    asr.w = new Worker(URL.createObjectURL(new Blob([ASR_WORKER], { type: "text/javascript" })), { type: "module" });
+    asr.w.onmessage = (e) => { const f = asr.wait; if (e.data.type === "dl") asrDl(e.data); else if (f) { asr.wait = null; f(e.data); } };
+    asr.w.onerror = (e) => { const f = asr.wait; asr.wait = null; if (f) f({ type: "error", msg: e.message || "no se pudo iniciar" }); };
+    return asr.w;
+  }
+  const asrAsk = (msg, transfer) => new Promise((r) => { asr.wait = r; asrWorker().postMessage(msg, transfer || []); });
+  const dlFiles = new Map();
+  function asrDl(d) {
+    dlFiles.set(d.file, d); let a = 0, b = 0; for (const x of dlFiles.values()) { a += x.loaded || 0; b += x.total || 0; }
+    if (b) { $("asrBar").style.width = Math.round(a / b * 100) + "%"; $("asrTxt").textContent = `Descargando el reconocedor de voz (solo la primera vez)… ${Math.round(a / 1048576)} de ${Math.round(b / 1048576)} MB`; }
+  }
+  async function audio16k(clip) {
+    const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    const buf = await new OAC(1, 16000, 16000).decodeAudioData(await clip.blob.arrayBuffer());
+    if (buf.numberOfChannels === 1) return buf.getChannelData(0).slice();
+    const out = new Float32Array(buf.length);
+    for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let i = 0; i < d.length; i++) out[i] += d[i] / buf.numberOfChannels; }
+    return out;
+  }
+  // Frases cortas (hasta ~7 palabras) para que se lean bien, sobre todo en estilo Reels
+  function splitCaps(chunks, offset, dur) {
+    const caps = [];
+    for (const ch of chunks) {
+      const text = String(ch.text || "").replace(/\s+/g, " ").trim();
+      if (!text || /^\[.*\]$|^\(.*\)$/.test(text)) continue;
+      let [a, b] = ch.timestamp || [0, 0]; a = (a || 0) + offset; b = (b == null ? a + 3 : b + offset);
+      if (b <= a) b = a + Math.max(1, text.split(" ").length * 0.35);
+      const words = text.split(" "), n = Math.ceil(words.length / 7), per = Math.ceil(words.length / n);
+      const total = words.reduce((x, w) => x + w.length + 1, 0); let t = a;
+      for (let i = 0; i < words.length; i += per) {
+        const part = words.slice(i, i + per), len = part.reduce((x, w) => x + w.length + 1, 0), d = (b - a) * len / total;
+        caps.push({ id: nid(), start: +clamp(t, 0, dur).toFixed(2), end: +clamp(t + d, 0, dur).toFixed(2), text: part.join(" "), tr: "" });
+        t += d;
+      }
+    }
+    return caps.filter((c) => c.end - c.start > 0.15);
+  }
+  let asrConfirmUntil = 0;
+  async function createSubtitles() {
+    if (asr.busy || !ed.clips.length) return;
+    const has = ed.clips.some((c) => c.captions && c.captions.length);
+    if (has && Date.now() > asrConfirmUntil) { asrConfirmUntil = Date.now() + 8000; $("asrTxt").textContent = "Este video ya tiene subtítulos. Si tocas otra vez, los cambio por unos nuevos."; return; }
+    asr.busy = true; asr.stop = false; pause();
+    const btn = $("asrDo"); btn.disabled = true; $("asrStop").hidden = false; $("asrBarBox").hidden = false; $("asrBar").style.width = "0%";
+    const say = (t) => { $("asrTxt").textContent = t; };
+    const model = asr.q === "small" ? "onnx-community/whisper-small" : "onnx-community/whisper-base";
+    const lang = capLang() === "en" ? "english" : "spanish";
+    try {
+      say("Preparando el reconocedor de voz…");
+      let r = await asrAsk({ type: "load", lib: ASR_LIB, model, gpu: true });
+      if (r.type === "error") r = await asrAsk({ type: "load", lib: ASR_LIB, model: model.replace("onnx-community/", "Xenova/"), gpu: false }); // copia de respaldo del mismo modelo
+      if (r.type === "error") throw new Error(r.msg);
+      checkpoint();
+      const totalDur = ed.clips.reduce((x, c) => x + c.duration, 0); let done = 0, made = 0;
+      for (const [ci, clip] of ed.clips.entries()) {
+        if (asr.stop) break;
+        say(ed.clips.length > 1 ? `Escuchando el video ${ci + 1} de ${ed.clips.length}…` : "Escuchando tu video…");
+        const audio = await audio16k(clip), WIN = 60 * 16000, caps = [];
+        for (let i = 0; i < audio.length && !asr.stop; i += WIN) {
+          const part = audio.slice(i, Math.min(audio.length, i + WIN));
+          const res = await asrAsk({ type: "run", id: i, audio: part, lang }, [part.buffer]);
+          if (res.type === "error") throw new Error(res.msg);
+          caps.push(...splitCaps(res.chunks, i / 16000, clip.duration));
+          done += part.length / 16000;
+          $("asrBar").style.width = Math.min(100, Math.round(done / totalDur * 100)) + "%";
+          say(`Escribiendo tus subtítulos… ${Math.min(99, Math.round(done / totalDur * 100))}%`);
+          clip.captions = caps.slice(); ed.capShow = true; drawEditor();
+        }
+        clip.captions = caps; made += caps.length;
+      }
+      ed.capShow = true; ed.dirty = true; checkpoint(); renderAll(); drawEditor();
+      say(asr.stop ? `Detenido. Quedaron ${made} subtítulos hasta donde llegó.` : made ? `✓ Listo: ${made} subtítulos. Revísalos abajo y corrige cualquier palabra tocándola.` : "No escuché voz en este video.");
+      if (made) notify("🪄 Tus subtítulos están listos. Dale ▶ para verlos.");
+    } catch (e) {
+      console.warn("Subtítulos:", e);
+      say("No se pudo crear los subtítulos. Revisa tu internet (la primera vez descarga el reconocedor de voz) y vuelve a intentarlo.");
+    }
+    asr.busy = false; btn.disabled = false; $("asrStop").hidden = true; setTimeout(() => { if (!asr.busy) $("asrBarBox").hidden = true; }, 1500);
+  }
+  $("asrDo").onclick = createSubtitles;
+  $("asrStop").onclick = () => { asr.stop = true; $("asrTxt").textContent = "Deteniendo…"; };
+  document.querySelectorAll("#asrQ button").forEach((b) => b.addEventListener("click", () => {
+    asr.q = b.dataset.v; try { localStorage.setItem("edigital-asr-q", asr.q); } catch {}
+    document.querySelectorAll("#asrQ button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+  }));
+  document.querySelectorAll("#asrQ button").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.v === asr.q)));
   function renderSubs() {
     $("capShow").checked = ed.capShow;
     const lang = capLang();
