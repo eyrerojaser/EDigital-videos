@@ -467,6 +467,35 @@ body.phone-cam > *:not(#pc):not(script):not(dialog) { display: none !important; 
 .pola-sw .dot { width: 26px; height: 26px; border-radius: 50%; border: 1px solid rgba(0,0,0,.18); cursor: pointer; padding: 0; font: 700 .7rem/1 inherit; color: var(--accent); background: conic-gradient(#E05A93, #F2B705, #3FA65F, #3B82D6, #9B6BD6, #E05A93); }
 .pola-sw .dot.auto { background: #fff; border: 1px dashed var(--accent); }
 .pola-sw .dot[aria-pressed="true"] { outline: 3px solid var(--accent); outline-offset: 2px; }
+.cal-wrap { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr); gap: 18px; align-items: start; }
+@media (max-width: 900px) { .cal-wrap { grid-template-columns: 1fr; } }
+@media (max-width: 600px) { .cal-grid .day { min-height: 52px; padding: 3px; } .cal-grid .chip { font-size: .58rem; } }
+.cal-top { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.cal-top h3 { flex: 1; text-align: center; margin: 0; font: 700 1.2rem var(--display); }
+.cal-post a.btn { text-decoration: none; color: inherit; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.cal-grid .dow { font-size: .72rem; font-weight: 700; color: var(--muted); text-align: center; padding: 2px 0; text-transform: uppercase; letter-spacing: .06em; }
+.cal-grid .day { min-height: 78px; border: 1px solid var(--line); border-radius: 10px; padding: 4px 5px; background: var(--soft); cursor: pointer; display: flex; flex-direction: column; gap: 3px; text-align: left; font: inherit; color: inherit; }
+.cal-grid .day.out { opacity: .45; }
+.cal-grid .day.today { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.cal-grid .day[aria-pressed="true"] { background: #fff; border-color: var(--accent); }
+.cal-grid .day .dn { font-size: .78rem; font-weight: 700; }
+.cal-grid .chip { font-size: .66rem; line-height: 1.2; border-radius: 6px; padding: 2px 4px; background: #fff; border-left: 3px solid var(--accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cal-grid .chip.done { opacity: .55; text-decoration: line-through; }
+.cal-list { display: flex; flex-direction: column; gap: 8px; }
+.cal-post { border: 1px solid var(--line); border-radius: 12px; padding: 10px; background: var(--soft); display: flex; flex-direction: column; gap: 6px; font-size: .88rem; }
+.cal-post.done { opacity: .7; }
+.cal-post .ph { display: flex; gap: 8px; align-items: center; }
+.cal-post .ph img { width: 46px; height: 46px; object-fit: cover; border-radius: 8px; flex: 0 0 auto; background: #ddd; }
+.cal-post .ph b { display: block; }
+.cal-post .ph small { color: var(--muted); }
+.cal-post pre { white-space: pre-wrap; font: inherit; margin: 0; max-height: 7.5em; overflow: auto; background: #fff; border-radius: 8px; padding: 6px 8px; font-size: .82rem; }
+.cal-post .btn-row { margin: 0; gap: 6px; flex-wrap: wrap; }
+.cal-nets { display: flex; gap: 6px; flex-wrap: wrap; }
+.cal-nets label { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; background: var(--soft); font-size: .85rem; cursor: pointer; }
+.cal-form { display: flex; flex-direction: column; gap: 10px; }
+.cal-form label { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; font-weight: 600; }
+.cal-form input[type=text], .cal-form input[type=date], .cal-form input[type=time], .cal-form textarea { padding: 7px 9px; border-radius: 8px; border: 1px solid var(--line); background: var(--soft); font: inherit; font-weight: 400; color: inherit; }
 .ia-res { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
 .ia-card { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; background: var(--soft); font-size: .86rem; }
 .ia-card h4 { margin: 0 0 4px; font-size: .78rem; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); display: flex; justify-content: space-between; align-items: center; gap: 6px; }
@@ -699,6 +728,7 @@ kbd { font: 500 .8em var(--mono); border: 1px solid var(--line); border-bottom-w
   <button class="sn-item" data-view="clases" title="Clases en vivo"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.2 3-5 6-5s5.4 1.8 6 5"/><circle cx="17.5" cy="9" r="2.4"/><path d="M16.5 14.2c2.4.2 4 1.8 4.5 4.3"/></svg><span>Clases en vivo</span></button>
   <button class="sn-item" data-view="editor" title="Editor de video"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6.5" cy="6.5" r="2.7"/><circle cx="6.5" cy="17.5" r="2.7"/><path d="M8.6 8.2 20 18"/><path d="M8.6 15.8 20 6"/></svg><span>Editor de video</span></button>
   <button class="sn-item" data-view="proyectos" title="Mis proyectos"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5a2 2 0 0 1 2-2h4l2 2.2h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Mis proyectos</span></button>
+  <button class="sn-item" data-view="calendario" title="Calendario de publicaciones"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4M8 13.5h2M14 13.5h2M8 16.5h2"/></svg><span>Calendario</span></button>
   <hr class="sn-sep">
   <button class="sn-item" data-view="config" title="Mi marca y ajustes"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></svg><span>Mi marca y ajustes</span></button>
   <button class="sn-item" id="snHelp"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.5v.6"/><circle cx="12" cy="16.9" r=".6" fill="currentColor"/></svg><span>Ayuda</span></button>
@@ -775,6 +805,34 @@ kbd { font: 500 .8em var(--mono); border: 1px solid var(--line); border-bottom-w
       <div class="upload-card"><div class="uc-ic">📤</div><b>Sube un nuevo proyecto</b><span style="color:var(--muted);font-size:.9rem">Un video de tu computadora o de tu teléfono</span><label class="btn primary" for="openFile" style="cursor:pointer">Seleccionar archivo</label></div>
     </div>
   </section>
+  <section class="view-page" id="calView" data-v="calendario">
+    <div class="vp-head"><h1>Calendario de publicaciones</h1><p>Tus videos listos, con su texto y el día en que los vas a subir. Te aviso cuando toca publicar.</p></div>
+    <div class="cal-wrap">
+      <div class="vp-card cal-card">
+        <div class="cal-top"><button class="icon-btn" id="calPrev" aria-label="Mes anterior">◀</button><h3 id="calTitle"></h3><button class="icon-btn" id="calNext" aria-label="Mes siguiente">▶</button><button class="btn sm" id="calToday">Hoy</button></div>
+        <div class="cal-grid" id="calGrid"></div>
+      </div>
+      <div class="vp-card cal-side">
+        <div class="btn-row" style="margin:0 0 10px"><button class="btn primary" id="calNew">＋ Nueva publicación</button><button class="btn sm" id="calNotif">🔔 Avisarme aquí</button></div>
+        <h3 id="calDayTitle" style="margin:0 0 8px;font:700 1.05rem var(--display)"></h3>
+        <div id="calDay" class="cal-list"></div>
+        <h3 style="margin:16px 0 8px;font:700 1rem var(--display)">Próximas</h3>
+        <div id="calNextList" class="cal-list"></div>
+        <p class="tip" style="margin:12px 0 0">Las redes no dejan que una app publique sola sin que ellas la aprueben. Por eso tu calendario te avisa y te deja todo listo. Para que <b>Instagram y Facebook publiquen solos</b>, usa el botón «Programar en Meta Business Suite» de cada publicación: es gratis y oficial.</p>
+      </div>
+    </div>
+  </section>
+  <dialog id="calDlg" class="phone-dlg" aria-labelledby="calDlgTitle">
+    <div class="pd-head"><h2 id="calDlgTitle">Programar publicación</h2><button class="icon-btn" id="calDlgClose" aria-label="Cerrar">✕</button></div>
+    <div class="cal-form">
+      <label>Título<input type="text" id="cfTitle" maxlength="80" placeholder="Cómo organizo mi semana"></label>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><label>Día<input type="date" id="cfDate"></label><label>Hora<input type="time" id="cfTime" value="19:00"></label></div>
+      <div><span class="row-head">Dónde</span><div class="cal-nets" id="cfNets"></div></div>
+      <label>Texto para publicar<textarea id="cfText" rows="6" maxlength="2200" placeholder="Tu texto con hashtags"></textarea></label>
+      <div id="cfVideoRow"><span class="row-head">Video</span><p class="tip" id="cfVideoTxt" style="margin:0 0 4px"></p><label class="btn sm" for="cfVideo" style="cursor:pointer">📁 Elegir otro video</label><input type="file" id="cfVideo" accept="video/*" hidden></div>
+      <div class="btn-row"><button class="btn primary" id="cfSave">🗓 Guardar en mi calendario</button></div>
+    </div>
+  </dialog>
   <section class="view-page" id="configView" data-v="config">
     <div class="vp-head"><h1>Mi marca y ajustes</h1><p>Tu logo, tu pantalla de inicio y cómo quieres que funcione la app.</p></div>
     <div class="two-col">
@@ -1381,6 +1439,7 @@ kbd { font: 500 .8em var(--mono); border: 1px solid var(--line); border-bottom-w
             <p class="tip" id="expDoneTxt"></p>
             <button class="btn primary" id="expDownload">⬇ Descargar video final</button>
             <button class="btn sm" id="expSrt">⬇ Descargar subtítulos (.srt)</button>
+            <button class="btn" id="expCal" style="margin-top:6px">🗓 Programar en mi calendario</button>
             <div class="share" id="shareExp"></div>
           </div>
             <p class="tip" style="margin:6px 0 0">El video final se crea reproduciéndolo, así que tarda lo mismo que dura. Mantén esta pestaña abierta mientras tanto.</p>
@@ -8110,7 +8169,7 @@ window.EDV_openClass = (() => {
 
   // ================= Menú y pantallas =================
   // Inicio · Grabar video · Clases en vivo · Editor · Mis proyectos · Mi marca y ajustes
-  const VIEWS = ["inicio", "grabar", "clases", "editor", "proyectos", "config"];
+  const VIEWS = ["inicio", "grabar", "clases", "editor", "proyectos", "calendario", "config"];
   let curView = "inicio", devicesOn = false;
   // Panel de grabar en pestañas: Fuentes, Escenas, Guion, Subtítulos
   (function organize() {
@@ -8155,6 +8214,7 @@ window.EDV_openClass = (() => {
     if (v === "grabar" && !devicesOn && window.isSecureContext && navigator.mediaDevices && !phoneMode) { devicesOn = true; startCam(); startMic(); }
     if (v === "inicio") renderHome();
     if (v === "proyectos") projRenderList();
+    if (v === "calendario") calRender();
     if (v === "grabar" || v === "editor") requestAnimationFrame(() => { if (ed.open) sizeEdCanvas(); });
     window.scrollTo(0, 0);
   }
@@ -8177,6 +8237,138 @@ window.EDV_openClass = (() => {
   try { $("cfgName").value = localStorage.getItem("edigital-nombre") || ""; } catch {}
   $("cfgName").addEventListener("input", () => { try { localStorage.setItem("edigital-nombre", $("cfgName").value.trim()); } catch {} });
   function myName() { const n = ($("cfgName").value || $("clName").value || "").trim(); return n.split(/\s+/)[0] || ""; }
+  // ---------- 🗓 Calendario de publicaciones ----------
+  // Se guarda en su propia base del navegador: el video listo, su texto, la fecha y dónde va.
+  const CAL_NETS = [["ig", "Instagram", "#E1306C"], ["fb", "Facebook", "#1877F2"], ["tt", "TikTok", "#141013"], ["yt", "YouTube", "#FF0000"]];
+  let calDbP = null;
+  function calDb() {
+    if (calDbP) return calDbP;
+    calDbP = new Promise((res, rej) => { const r = indexedDB.open("edigital-calendario", 1); r.onupgradeneeded = () => r.result.createObjectStore("posts", { keyPath: "id" }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+    return calDbP;
+  }
+  async function calTx(mode, fn) { const db = await calDb(); return new Promise((res, rej) => { const tx = db.transaction("posts", mode), st = tx.objectStore("posts"); let out; const r = fn(st); if (r) r.onsuccess = () => { out = r.result; }; tx.oncomplete = () => res(out); tx.onerror = () => rej(tx.error); }); }
+  const calAll = () => calTx("readonly", (st) => st.getAll()).then((x) => (x || []).sort((a, b) => a.when - b.when)).catch(() => []);
+  const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const cal = { month: new Date(new Date().getFullYear(), new Date().getMonth(), 1), sel: ymd(new Date()), editing: null, draftBlob: null, draftThumb: null, draftName: "", draftVert: false, draftDur: 0 };
+  const thumbUrls = new Map();
+  const thumbOf = (p) => { if (!p.thumb) return ""; if (!thumbUrls.has(p.id)) thumbUrls.set(p.id, URL.createObjectURL(p.thumb)); return thumbUrls.get(p.id); };
+  async function calRender() {
+    const posts = await calAll(), m = cal.month, today = ymd(new Date());
+    const mt = m.toLocaleDateString("es", { month: "long", year: "numeric" }); $("calTitle").textContent = mt.charAt(0).toUpperCase() + mt.slice(1);
+    const g = $("calGrid"); g.textContent = "";
+    for (const d of ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"]) g.append(h("div", { class: "dow" }, d));
+    const start = new Date(m); start.setDate(1 - ((m.getDay() + 6) % 7));
+    for (let i = 0; i < 42; i++) {
+      const d = new Date(start); d.setDate(start.getDate() + i); const k = ymd(d);
+      const mine = posts.filter((p) => p.date === k);
+      g.append(h("button", { class: "day" + (d.getMonth() !== m.getMonth() ? " out" : "") + (k === today ? " today" : ""), "aria-pressed": String(k === cal.sel), onclick: () => { cal.sel = k; calRender(); } },
+        h("span", { class: "dn" }, String(d.getDate())),
+        ...mine.slice(0, 3).map((p) => h("span", { class: "chip" + (p.done ? " done" : ""), style: `border-left-color:${(CAL_NETS.find((n) => n[0] === (p.nets || [])[0]) || CAL_NETS[0])[2]}` }, `${p.time || ""} ${p.title || "Video"}`)),
+        mine.length > 3 ? h("span", { class: "chip" }, `+${mine.length - 3} más`) : null));
+    }
+    const sd = new Date(cal.sel + "T12:00");
+    $("calDayTitle").textContent = sd.toLocaleDateString("es", { weekday: "long", day: "numeric", month: "long" });
+    const day = $("calDay"); day.textContent = "";
+    const dayPosts = posts.filter((p) => p.date === cal.sel);
+    if (!dayPosts.length) day.append(h("p", { class: "tip", style: "margin:0" }, "Nada para este día. Toca «＋ Nueva publicación» o, en el editor, «🗓 Programar en mi calendario» después de crear tu video."));
+    for (const p of dayPosts) day.append(calCard(p));
+    const nx = $("calNextList"); nx.textContent = "";
+    const up = posts.filter((p) => !p.done && p.when >= Date.now() - 864e5).slice(0, 5);
+    if (!up.length) nx.append(h("p", { class: "tip", style: "margin:0" }, "No tienes publicaciones pendientes."));
+    for (const p of up) nx.append(h("button", { class: "btn sm", style: "justify-content:flex-start;text-align:left", onclick: () => { cal.sel = p.date; const d = new Date(p.date + "T12:00"); cal.month = new Date(d.getFullYear(), d.getMonth(), 1); calRender(); } },
+      `${new Date(p.date + "T12:00").toLocaleDateString("es", { weekday: "short", day: "numeric", month: "short" })} · ${p.time} · ${p.title || "Video"}`));
+  }
+  const pad = (n) => String(n).padStart(2, "0");
+  function gcalLink(p) {
+    const d = new Date(`${p.date}T${p.time || "19:00"}`), e = new Date(d.getTime() + 30 * 60000);
+    const f = (x) => `${x.getFullYear()}${pad(x.getMonth() + 1)}${pad(x.getDate())}T${pad(x.getHours())}${pad(x.getMinutes())}00`;
+    const nets = (p.nets || []).map((k) => (CAL_NETS.find((n) => n[0] === k) || [0, k])[1]).join(", ");
+    return "https://calendar.google.com/calendar/render?action=TEMPLATE&text=" + encodeURIComponent("📲 Publicar: " + (p.title || "mi video")) +
+      "&dates=" + f(d) + "/" + f(e) + "&details=" + encodeURIComponent(`Dónde: ${nets}\n\nTexto:\n${p.text || ""}\n\nEl video está en tu app EDigital Videos › Calendario.`);
+  }
+  function icsFile(p) {
+    const d = new Date(`${p.date}T${p.time || "19:00"}`), e = new Date(d.getTime() + 30 * 60000);
+    const f = (x) => `${x.getUTCFullYear()}${pad(x.getUTCMonth() + 1)}${pad(x.getUTCDate())}T${pad(x.getUTCHours())}${pad(x.getUTCMinutes())}00Z`;
+    const esc = (t) => String(t || "").replace(/\\/g, "\\\\").replace(/\n/g, "\\n").replace(/[,;]/g, (m) => "\\" + m);
+    const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//EDigital Videos//Calendario//ES", "BEGIN:VEVENT", "UID:" + p.id + "@edigital", "DTSTAMP:" + f(new Date()), "DTSTART:" + f(d), "DTEND:" + f(e),
+      "SUMMARY:" + esc("📲 Publicar: " + (p.title || "mi video")), "DESCRIPTION:" + esc(p.text || ""), "BEGIN:VALARM", "TRIGGER:-PT15M", "ACTION:DISPLAY", "DESCRIPTION:Hora de publicar", "END:VALARM", "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+    anchorSave(new Blob([ics], { type: "text/calendar" }), "publicar-" + (p.title || "video").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w -]+/g, "").trim().replace(/\s+/g, "-").slice(0, 40) + ".ics");
+  }
+  function calCard(p) {
+    const share = h("div", { class: "share" });
+    const card = h("div", { class: "cal-post" + (p.done ? " done" : "") },
+      h("div", { class: "ph" }, p.thumb ? h("img", { src: thumbOf(p), alt: "" }) : null,
+        h("div", { style: "flex:1;min-width:0" }, h("b", {}, p.title || "Video"), h("small", {}, `${p.time} · ${(p.nets || []).map((k) => (CAL_NETS.find((n) => n[0] === k) || [0, k])[1]).join(" · ") || "sin red elegida"}${p.done ? " · ✓ publicado" : ""}`))),
+      p.text ? h("pre", {}, p.text) : null,
+      h("div", { class: "btn-row" },
+        p.text ? h("button", { class: "btn sm", onclick: (e) => copyTxt(p.text, e.currentTarget) }, "📋 Copiar texto") : null,
+        p.video ? h("button", { class: "btn sm", onclick: () => { share.hidden = !share.hidden; if (!share.hidden && !share.childElementCount) renderShare(share, () => ({ blob: p.video, name: p.fileName || "edigital-video.mp4", vertical: !!p.vertical, duration: p.dur || 0 })); } }, "📲 Publicar ahora") : null,
+        (p.nets || []).some((k) => k === "ig" || k === "fb") ? h("a", { class: "btn sm", href: "https://business.facebook.com/latest/content_calendar", target: "_blank", rel: "noopener", title: "Instagram y Facebook publican solos a la hora que elijas" }, "⏰ Programar en Meta Business Suite") : null),
+      h("div", { class: "btn-row" },
+        h("a", { class: "btn sm", href: gcalLink(p), target: "_blank", rel: "noopener", title: "Para que tu teléfono te avise" }, "📅 Google Calendar"),
+        h("button", { class: "btn sm", onclick: () => icsFile(p), title: "Para el calendario del iPhone u Outlook" }, "🍎 iPhone / Outlook"),
+        h("button", { class: "btn sm", onclick: async () => { p.done = !p.done; await calTx("readwrite", (st) => st.put(p)); calRender(); } }, p.done ? "↩ No publicado" : "✓ Ya lo publiqué"),
+        h("button", { class: "btn sm", onclick: () => calOpen(null, p) }, "✏️ Cambiar"),
+        h("button", { class: "icon-btn", title: "Borrar", onclick: async (e) => { if (e.currentTarget.dataset.ok !== "1") { e.currentTarget.dataset.ok = "1"; e.currentTarget.textContent = "¿Borrar? Toca otra vez"; return; } await calTx("readwrite", (st) => st.delete(p.id)); calRender(); } }, "🗑")),
+      share);
+    share.hidden = true;
+    return card;
+  }
+  function calOpen(fromEditor, post) {
+    cal.editing = post || null;
+    const tomorrow = new Date(Date.now() + 864e5);
+    $("cfTitle").value = post ? post.title : fromEditor ? (proj.name || "") : "";
+    $("cfDate").value = post ? post.date : (cal.sel && cal.sel >= ymd(new Date()) ? cal.sel : ymd(tomorrow));
+    $("cfTime").value = post ? post.time : "19:00";
+    const I = ed.iaIdeas;
+    $("cfText").value = post ? post.text || "" : fromEditor && I && I.caption ? I.caption + (I.hashtags && I.hashtags.length ? "\n\n" + I.hashtags.join(" ") : "") : "";
+    const nets = post ? post.nets || [] : fromEditor ? (ed.dest === "yt" ? ["yt"] : ed.H > ed.W ? ["ig", "fb", "tt"] : ["yt", "fb"]) : ["ig"];
+    const box = $("cfNets"); box.textContent = "";
+    for (const [k, n, col] of CAL_NETS) box.append(h("label", {}, h("input", { type: "checkbox", value: k, checked: nets.includes(k) }), h("span", { style: `width:9px;height:9px;border-radius:50%;background:${col};display:inline-block` }), n));
+    cal.draftBlob = post ? post.video || null : fromEditor ? ed.exportBlob || null : null;
+    cal.draftThumb = post ? post.thumb || null : null; cal.draftVert = post ? !!post.vertical : ed.H > ed.W; cal.draftDur = post ? post.dur || 0 : (ed.exportLen || total || 0);
+    cal.draftName = post ? post.fileName || "" : fromEditor && ed.exportBlob ? exportName() : "";
+    $("cfVideoTxt").textContent = cal.draftBlob ? `✓ Video listo (${Math.round(cal.draftBlob.size / 1048576)} MB). Se guarda aquí para que lo tengas el día que toca.` : "Sin video todavía. Puedes elegirlo de tu computadora, o guardar solo la idea.";
+    if (fromEditor && !post && ed.exportBlob && !cal.draftThumb) { try { const t = document.createElement("canvas"); t.width = 160; t.height = Math.round(160 * ed.H / ed.W); t.getContext("2d").drawImage($("edCanvas"), 0, 0, t.width, t.height); t.toBlob((b) => { cal.draftThumb = b; }, "image/jpeg", 0.8); } catch {} }
+    $("calDlg").showModal();
+  }
+  $("cfVideo").onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; cal.draftBlob = f; cal.draftName = f.name; cal.draftThumb = null; $("cfVideoTxt").textContent = `✓ ${f.name} (${Math.round(f.size / 1048576)} MB)`; };
+  $("calDlgClose").onclick = () => $("calDlg").close();
+  $("cfSave").onclick = async () => {
+    const date = $("cfDate").value, time = $("cfTime").value || "19:00";
+    if (!date) { notify("Elige el día."); return; }
+    const p = Object.assign(cal.editing || { id: "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), created: Date.now() }, {
+      title: $("cfTitle").value.trim(), date, time, when: new Date(`${date}T${time}`).getTime(), text: $("cfText").value,
+      nets: [...$("cfNets").querySelectorAll("input:checked")].map((x) => x.value), video: cal.draftBlob || null, fileName: cal.draftName || "edigital-video.mp4",
+      thumb: cal.draftThumb || null, vertical: cal.draftVert, dur: cal.draftDur, notified: cal.editing && cal.editing.date === date && cal.editing.time === time ? cal.editing.notified : false });
+    try { await calTx("readwrite", (st) => st.put(p)); }
+    catch (e) { notify(/quota/i.test(String(e && e.name)) ? "No hay espacio para guardar el video. Borra publicaciones o proyectos viejos." : "No se pudo guardar en el calendario."); return; }
+    thumbUrls.delete(p.id);
+    $("calDlg").close(); cal.sel = date; const d = new Date(date + "T12:00"); cal.month = new Date(d.getFullYear(), d.getMonth(), 1);
+    notify(`🗓 Guardado para el ${d.toLocaleDateString("es", { weekday: "long", day: "numeric", month: "long" })} a las ${time}. Te aviso ese día.`);
+    if (curView === "calendario") calRender();
+  };
+  $("calPrev").onclick = () => { cal.month = new Date(cal.month.getFullYear(), cal.month.getMonth() - 1, 1); calRender(); };
+  $("calNext").onclick = () => { cal.month = new Date(cal.month.getFullYear(), cal.month.getMonth() + 1, 1); calRender(); };
+  $("calToday").onclick = () => { const n = new Date(); cal.month = new Date(n.getFullYear(), n.getMonth(), 1); cal.sel = ymd(n); calRender(); };
+  $("calNew").onclick = () => calOpen(false, null);
+  $("expCal").onclick = () => calOpen(true, null);
+  $("calNotif").onclick = async () => {
+    if (!("Notification" in window)) { notify("Este navegador no permite avisos. Usa «📅 Google Calendar» en cada publicación para que te avise el teléfono."); return; }
+    const r = await Notification.requestPermission();
+    notify(r === "granted" ? "🔔 Listo. Mientras la app esté abierta te aviso a la hora de publicar. Para avisos en el teléfono, usa «📅 Google Calendar»." : "No diste permiso para avisos. Puedes cambiarlo en el candadito de la barra de direcciones.");
+  };
+  // Avisos: al abrir la app y cada minuto mientras está abierta
+  async function calCheck() {
+    const now = Date.now(), posts = await calAll();
+    for (const p of posts) {
+      if (p.done || p.notified || p.when > now || p.when < now - 864e5) continue;
+      p.notified = true; await calTx("readwrite", (st) => st.put(p)).catch(() => {});
+      notify(`📲 Hora de publicar: «${p.title || "tu video"}». Está en tu Calendario.`);
+      try { if (window.Notification && Notification.permission === "granted") { const n = new Notification("📲 Hora de publicar", { body: p.title || "Tu video está listo en el Calendario", icon: "icon-192.png" }); n.onclick = () => { window.focus(); cal.sel = p.date; setView("calendario"); }; } } catch {}
+    }
+  }
+  setTimeout(calCheck, 3000); setInterval(calCheck, 60000);
   async function renderHome() {
     const full = ($("cfgName").value || $("clName").value || "").trim(), n = myName();
     $("homeHello").innerHTML = "";
