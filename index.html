@@ -232,6 +232,8 @@ select { width: 100%; padding: 7px 9px; border-radius: 8px; border: 1px solid va
 .corners button[data-c="br"] { place-items: end; }
 .corners button:hover i { background: var(--accent); }
 .logo-row { display: flex; align-items: center; gap: 10px; }
+.intro-cover { display: flex; gap: 10px; align-items: center; margin: 2px 0 6px; }
+.cover-box { width: 112px; aspect-ratio: 16 / 9; flex: 0 0 auto; border-radius: 8px; background: #141013 center / cover no-repeat; color: #bbb; font-size: 12px; display: grid; place-items: center; overflow: hidden; }
 .logo-box { width: 64px; height: 64px; flex: none; border-radius: 10px; border: 1px dashed var(--line); background: var(--stage); display: grid; place-items: center; overflow: hidden; color: var(--muted); font-size: .75rem; text-align: center; }
 .logo-box img { max-width: 90%; max-height: 90%; }
 .logo-actions { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
@@ -888,6 +890,15 @@ kbd { font: 500 .8em var(--mono); border: 1px solid var(--line); border-bottom-w
       </div>
       <div class="row">
         <div class="row-head"><label for="introToggle">Pantalla de inicio (3 s)</label><span class="switch"><input type="checkbox" id="introToggle" role="switch"><span></span></span></div>
+        <div class="intro-cover">
+          <div class="cover-box" id="coverBox">Sin foto</div>
+          <div class="logo-actions">
+            <label class="btn sm" for="coverFile" style="cursor:pointer">📷 Poner mi foto de portada</label>
+            <input type="file" id="coverFile" accept="image/png,image/jpeg,image/webp,image/heic" hidden>
+            <button class="btn sm" id="coverRemove" hidden>Quitar foto</button>
+          </div>
+        </div>
+        <p class="tip" style="margin:0">Una foto tuya (por ejemplo, con tu computadora) sale de fondo en la entrada de cada video, con tu título encima. Sin foto, sale el fondo oscuro.</p>
         <input type="text" id="introTitle" aria-label="Título de la pantalla de inicio" placeholder="Título" maxlength="40">
         <input type="text" id="introSub" aria-label="Subtítulo de la pantalla de inicio" placeholder="Subtítulo (opcional)" maxlength="60">
         <button class="btn sm" id="introPreview">Ver cómo queda</button>
@@ -2900,9 +2911,17 @@ window.EDV_openClass = (() => {
 
   // ---------- Tu marca: logo en el video y pantalla de inicio ----------
   const BRAND_KEY = "edigital-marca", INTRO_MS = 3000;
-  const brand = { logo: null, logoOn: false, logoPos: "tr", logoSize: 100, introOn: true, title: "EDigital Videos", sub: "" };
+  const brand = { logo: null, logoOn: false, logoPos: "tr", logoSize: 100, introOn: true, title: "EDigital Videos", sub: "", cover: null };
   try { Object.assign(brand, JSON.parse(localStorage.getItem(BRAND_KEY) || "{}")); } catch {}
-  let brandImg = null, introPreviewUntil = 0;
+  let brandImg = null, coverImg = null, introPreviewUntil = 0;
+  function loadCoverImg() {
+    coverImg = null;
+    if (brand.cover) { const img = new Image(); img.onload = () => { coverImg = img; }; img.src = brand.cover; }
+    const box = $("coverBox");
+    box.style.backgroundImage = brand.cover ? `url("${brand.cover}")` : "";
+    box.textContent = brand.cover ? "" : "Sin foto";
+    $("coverRemove").hidden = !brand.cover;
+  }
 
   function saveBrand() {
     try { localStorage.setItem(BRAND_KEY, JSON.stringify(brand)); }
@@ -2935,7 +2954,7 @@ window.EDV_openClass = (() => {
     $("introSub").value = brand.sub;
   }
   // Reduce el logo a un tamaño razonable para guardarlo en el navegador
-  function shrinkImage(file, max) {
+  function shrinkImage(file, max, type = "image/png") {
     return new Promise((resolve, reject) => {
       const r = new FileReader();
       r.onerror = reject;
@@ -2948,7 +2967,7 @@ window.EDV_openClass = (() => {
           const c = document.createElement("canvas");
           c.width = Math.max(1, Math.round(w0 * k)); c.height = Math.max(1, Math.round(h0 * k));
           c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-          resolve(c.toDataURL("image/png"));
+          resolve(c.toDataURL(type, 0.86));
         };
         img.src = r.result;
       };
@@ -2962,6 +2981,21 @@ window.EDV_openClass = (() => {
     try { brand.logo = await shrinkImage(f, 600); brand.logoOn = true; saveBrand(); loadBrandImg(); }
     catch { notify("No se pudo leer esa imagen. Prueba con un archivo PNG o JPG."); }
   };
+  $("coverFile").onchange = async (e) => {
+    const f = e.target.files[0];
+    e.target.value = "";
+    if (!f) return;
+    try {
+      const old = brand.cover;
+      brand.cover = await shrinkImage(f, 1600, "image/jpeg");
+      brand.introOn = true; $("introToggle").checked = true;
+      try { localStorage.setItem(BRAND_KEY, JSON.stringify(brand)); }
+      catch { brand.cover = await shrinkImage(f, 1100, "image/jpeg"); try { localStorage.setItem(BRAND_KEY, JSON.stringify(brand)); } catch { brand.cover = old; saveBrand(); notify("Esa foto es muy pesada para guardarla. Prueba con otra más liviana."); } }
+      loadCoverImg();
+      if (brand.cover && brand.cover !== old) { introPreviewUntil = performance.now() + INTRO_MS; notify("📷 Lista tu portada. Así sale al empezar cada video nuevo."); }
+    } catch { notify("No se pudo leer esa foto. Prueba con un archivo JPG o PNG."); }
+  };
+  $("coverRemove").onclick = () => { brand.cover = null; saveBrand(); loadCoverImg(); };
   $("logoRemove").onclick = () => { brand.logo = null; brand.logoOn = false; saveBrand(); loadBrandImg(); };
   $("logoToggle").onchange = (e) => { brand.logoOn = e.target.checked; saveBrand(); };
   $("logoSize").oninput = (e) => { brand.logoSize = +e.target.value; $("logoSizeOut").textContent = brand.logoSize + "%"; saveBrand(); };
@@ -2995,7 +3029,8 @@ window.EDV_openClass = (() => {
     if (t >= INTRO_MS) return 0;
     return t > INTRO_MS - 500 ? (INTRO_MS - t) / 500 : 1;
   }
-  function drawIntro(W, H, a, c = ctx, b = brand, img = brandImg) {
+  function drawIntro(W, H, a, c = ctx, b = brand, img = brandImg, cover = coverImg) {
+    if (b.cover && cover && cover.complete && cover.naturalWidth) return drawCoverIntro(W, H, a, c, b, img, cover);
     const base = Math.min(W, H);
     const title = (b.title || "").trim(), sub = (b.sub || "").trim();
     c.save();
@@ -3038,6 +3073,49 @@ window.EDV_openClass = (() => {
       c.fillStyle = "#F0A6C6";
       c.font = `500 ${subSize}px "IBM Plex Sans", "Segoe UI", sans-serif`;
       c.fillText(sub, W / 2, y);
+    }
+    c.restore();
+  }
+
+  // Entrada con tu foto de portada: la foto llena todo el cuadro (horizontal o vertical),
+  // con una sombra suave abajo para que el título se lea bien
+  function drawCoverIntro(W, H, a, c, b, img, cover) {
+    const base = Math.min(W, H);
+    const title = (b.title || "").trim(), sub = (b.sub || "").trim();
+    c.save();
+    c.globalAlpha = a;
+    c.fillStyle = "#141013"; c.fillRect(0, 0, W, H);
+    const iw = cover.naturalWidth, ih = cover.naturalHeight;
+    const k = Math.max(W / iw, H / ih), dw = iw * k, dh = ih * k;
+    // un acercamiento lentito, como en las portadas de video
+    c.drawImage(cover, (W - dw) / 2, (H - dh) * 0.4, dw, dh); // un poquito más arriba del centro, donde suele estar la cara
+    if (title || sub) {
+      const g = c.createLinearGradient(0, H * 0.45, 0, H);
+      g.addColorStop(0, "rgba(20,16,19,0)"); g.addColorStop(1, "rgba(20,16,19,0.82)");
+      c.fillStyle = g; c.fillRect(0, H * 0.45, W, H * 0.55);
+    }
+    const pad = base * 0.07;
+    if (img) {
+      const kk = Math.min(base * 0.22 / img.width, base * 0.12 / img.height);
+      c.drawImage(img, W - pad - img.width * kk, pad, img.width * kk, img.height * kk);
+    }
+    let titleSize = base * 0.085;
+    c.font = `700 ${titleSize}px "Bricolage Grotesque", "Segoe UI", sans-serif`;
+    if (title) { const tw = c.measureText(title).width; if (tw > W * 0.86) titleSize *= (W * 0.86) / tw; }
+    const subSize = base * 0.042, lineH = Math.max(2, base * 0.005);
+    const lineY = H - pad - (sub ? subSize + base * 0.03 : 0) - lineH;
+    const y = lineY - base * 0.025;
+    c.textAlign = "center"; c.textBaseline = "bottom";
+    c.shadowColor = "rgba(0,0,0,.45)"; c.shadowBlur = base * 0.02;
+    if (sub) {
+      c.fillStyle = "#F7C6DA"; c.font = `500 ${subSize}px "IBM Plex Sans", "Segoe UI", sans-serif`;
+      c.fillText(sub, W / 2, H - pad);
+    }
+    if (title) {
+      c.fillStyle = "#FFFFFF"; c.font = `700 ${titleSize}px "Bricolage Grotesque", "Segoe UI", sans-serif`;
+      c.fillText(title, W / 2, y);
+      c.shadowBlur = 0; c.fillStyle = "#D9B98C";
+      c.fillRect(W / 2 - base * 0.07, lineY, base * 0.14, lineH);
     }
     c.restore();
   }
@@ -3830,6 +3908,7 @@ window.EDV_openClass = (() => {
     if (layers) {
       clip.layers = { scrUrl: URL.createObjectURL(layers.scr), camUrl: URL.createObjectURL(layers.cam), meta: layers.meta, logoImg: null };
       if (layers.meta.brand && layers.meta.brand.logo) { const im = new Image(); im.src = layers.meta.brand.logo; clip.layers.logoImg = im; }
+      if (layers.meta.brand && layers.meta.brand.cover) { const im = new Image(); im.src = layers.meta.brand.cover; clip.layers.coverImg = im; }
     }
     if (ed.clips.length) checkpoint(); // el primer video no se puede «deshacer»: es el punto de partida
     allClips.set(clip.id, clip);
@@ -4575,7 +4654,7 @@ window.EDV_openClass = (() => {
       if (b) {
         drawLogo(W, H, c, b, F.layers.logoImg);
         const ms = ct * 1000, im = F.layers.meta.introMs || 3000;
-        if (b.introOn && ms < im) drawIntro(W, H, ms > im - 500 ? (im - ms) / 500 : 1, c, b, F.layers.logoImg);
+        if (b.introOn && ms < im) drawIntro(W, H, ms > im - 500 ? (im - ms) / 500 : 1, c, b, F.layers.logoImg, F.layers.coverImg);
       }
     }
     // Fotos y capturas (encima del video, no se mueven con el zoom)
@@ -7119,7 +7198,7 @@ window.EDV_openClass = (() => {
   $("btnPip").disabled = !("documentPictureInPicture" in window);
   try { $("autoEdit").checked = localStorage.getItem("edigital-autoedit") !== "0"; } catch {}
   $("autoEdit").onchange = (e) => { try { localStorage.setItem("edigital-autoedit", e.target.checked ? "1" : "0"); } catch {} };
-  loadBrandImg();
+  loadBrandImg(); loadCoverImg();
   renderScenes();
   if (scene.vbg !== "none") ensureSeg();
   renderCapCfg();
