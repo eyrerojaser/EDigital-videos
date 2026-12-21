@@ -445,6 +445,12 @@ body.phone-cam > *:not(#pc):not(script):not(dialog) { display: none !important; 
 .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 4px 0 2px; }
 .tabs button { border: 1px solid var(--line); background: var(--soft); border-radius: 8px; padding: 7px 2px; font-size: .8rem; cursor: pointer; }
 .tabs button[aria-selected="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+#edTabs button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 2px 6px; line-height: 1.1; transition: background .15s, transform .1s; }
+#edTabs button:hover { background: #fff; border-color: var(--accent); }
+#edTabs button:active { transform: scale(.97); }
+#edTabs .ti { font-size: 1.05rem; line-height: 1; }
+#edTabs button[aria-selected="true"] { box-shadow: 0 4px 12px rgba(201,67,126,.28); }
+.pane-title { display: flex; align-items: center; gap: 6px; margin: 6px 0 2px; font-size: .78rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted, #7a6a71); }
 .tabpane { display: flex; flex-direction: column; gap: 10px; padding-top: 12px; }
 .tabpane h3 { margin: 6px 0 0; font: 600 .78rem var(--display); text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
 .tabpane .tip { margin: 0; }
@@ -1058,22 +1064,18 @@ kbd { font: 500 .8em var(--mono); border: 1px solid var(--line); border-bottom-w
       </div>
       <div class="proj-cur"><input id="projName" aria-label="Nombre del proyecto" maxlength="80" placeholder="Nombre del proyecto"><span class="proj-saved" id="projSaved"></span></div>
       <div class="tabs" role="tablist" id="edTabs">
-        <button role="tab" data-tab="videos" aria-selected="true">Unir</button>
-        <button role="tab" data-tab="cut" aria-selected="false">Cortar</button>
-        <button role="tab" data-tab="audio" aria-selected="false">Sonido</button>
-        <button role="tab" data-tab="subs" aria-selected="false">Subtítulos</button>
-        <button role="tab" data-tab="text" aria-selected="false">Texto</button>
-        <button role="tab" data-tab="zoom" aria-selected="false">Zoom</button>
-        <button role="tab" data-tab="mark" aria-selected="false">Señalar</button>
-        <button role="tab" data-tab="photo" aria-selected="false">Gráficos</button>
-        <button role="tab" data-tab="export" aria-selected="false">Exportar</button>
+        <button role="tab" data-tab="videos" aria-selected="true"><span class="ti">🎬</span>Formato</button>
+        <button role="tab" data-tab="cut" aria-selected="false"><span class="ti">✂️</span>Cortar</button>
+        <button role="tab" data-tab="text" aria-selected="false"><span class="ti">🅰️</span>Texto</button>
+        <button role="tab" data-tab="subs" aria-selected="false"><span class="ti">💬</span>Subtítulos</button>
+        <button role="tab" data-tab="zoom" aria-selected="false"><span class="ti">🔍</span>Zoom</button>
+        <button role="tab" data-tab="mark" aria-selected="false"><span class="ti">👉</span>Señalar</button>
+        <button role="tab" data-tab="photo" aria-selected="false"><span class="ti">🖼️</span>Elementos</button>
+        <button role="tab" data-tab="audio" aria-selected="false"><span class="ti">🎵</span>Sonido</button>
+        <button role="tab" data-tab="export" aria-selected="false"><span class="ti">⬇️</span>Exportar</button>
       </div>
 
       <div class="tabpane" data-pane="videos">
-        <p class="tip">Une varias grabaciones en un solo video. Se reproducen en este orden.</p>
-        <div class="list" id="clipList" data-empty="Todavía no hay videos."></div>
-        <label class="btn sm" for="addFile" style="cursor:pointer" title="Suma al final otro video que ya tienes guardado">＋ Sumar otro video que ya tienes guardado</label>
-        <input type="file" id="addFile" accept="video/mp4,video/webm,video/quicktime,video/*" multiple hidden>
         <div class="row"><span class="row-head">Formato del video final</span>
           <div class="seg" id="outFmt"><button data-v="auto" aria-pressed="true">Como el 1.º</button><button data-v="h" aria-pressed="false">Horizontal</button><button data-v="v" aria-pressed="false">Vertical</button></div></div>
         <p class="tip" id="outInfo"></p>
@@ -1106,6 +1108,13 @@ kbd { font: 500 .8em var(--mono); border: 1px solid var(--line); border-bottom-w
             <p class="tip">Arrastra tu cámara sobre el video para ponerla donde no tape nada.</p>
           </div>
           <p class="tip" id="vfNoLayers" hidden>Este video no tiene la cámara guardada aparte (se grabó antes de esta mejora o lo subiste de tu computadora), así que la burbuja se queda donde estaba. Puedes encuadrarlo y acercarlo igual.</p>
+        </div>
+        <div class="vf-box" id="clipsBox">
+          <h3>🎞 Videos de este proyecto</h3>
+          <p class="tip" style="margin:0 0 6px">Une varias grabaciones en un solo video. Se reproducen en este orden.</p>
+          <div class="list" id="clipList" data-empty="Todavía no hay videos."></div>
+          <label class="btn sm" for="addFile" style="cursor:pointer" title="Suma al final otro video que ya tienes guardado">＋ Sumar otro video que ya tienes guardado</label>
+          <input type="file" id="addFile" accept="video/mp4,video/webm,video/quicktime,video/*" multiple hidden>
         </div>
       </div>
 
@@ -1354,7 +1363,7 @@ CON IA</textarea></label>
   <ul class="feat">
     <li><b>Grabar video:</b> elige qué grabar, toca Grabar y al terminar Detener. Se abre el editor solo.</li>
     <li><b>Clases en vivo:</b> pega tu sala de Daily, copia la invitación para tus alumnas y toca Empezar la clase.</li>
-    <li><b>Editor:</b> pestañas a la derecha (Cortar, Sonido, Subtítulos, Texto, Gráficos, Exportar…). Las barras de colores bajo el video son tus textos, fotos y flechas.</li>
+    <li><b>Editor:</b> pestañas a la derecha (Formato, Cortar, Texto, Subtítulos, Zoom, Elementos, Sonido, Exportar…). Las barras de colores bajo el video son tus textos, fotos y flechas.</li>
     <li><b>Mis proyectos:</b> todo se guarda solo. Abre uno para seguir editando otro día.</li>
     <li><b>Tu teléfono:</b> en Grabar video › Fuentes, «Conectar mi teléfono» (cámara, pantalla o guion).</li>
     <li>Si algo no se ve actualizado, aprieta <b>Ctrl + Shift + R</b>.</li>
@@ -2073,7 +2082,7 @@ window.EDV_openClass = (() => {
     // Las fotos y stickers van a tu carpeta «Mis gráficos»
     if (/^image\//.test(f.mime)) {
       const n = await libAdd([file]);
-      if (n) notify(`Llegó «${f.name}» de tu teléfono y se guardó en Mis gráficos (editor › Gráficos).`);
+      if (n) notify(`Llegó «${f.name}» de tu teléfono y se guardó en Mis gráficos (editor › Elementos).`);
       return;
     }
     if (status === "recording" || status === "paused" || status === "countdown") {
@@ -5868,7 +5877,7 @@ window.EDV_openClass = (() => {
   $("cutA").onclick = () => { const H0 = here(); if (H0) { ed.cutA = H0; renderAll(); } };
   $("cutB").onclick = () => {
     const H0 = here(); if (!H0) return;
-    if (ed.cutA && ed.cutA.clip !== H0.clip) { notify("El inicio y el fin deben estar en el mismo video. Para quitar un video entero, bórralo en la pestaña Unir."); return; }
+    if (ed.cutA && ed.cutA.clip !== H0.clip) { notify("El inicio y el fin deben estar en el mismo video. Para quitar un video entero, bórralo en la pestaña Formato › Videos de este proyecto."); return; }
     ed.cutB = H0; renderAll();
   };
   $("cutClear").onclick = () => { ed.cutA = ed.cutB = null; renderAll(); };
@@ -5876,7 +5885,7 @@ window.EDV_openClass = (() => {
     if (b - a < 0.05) return;
     const before = clip.cuts.map((x) => x.slice());
     clip.cuts.push([a, b]);
-    if (!keptRanges(clip).length) { clip.cuts = before; notify("No se puede quitar el video completo así. Para quitarlo, bórralo en la pestaña Unir."); return false; }
+    if (!keptRanges(clip).length) { clip.cuts = before; notify("No se puede quitar el video completo así. Para quitarlo, bórralo en la pestaña Formato › Videos de este proyecto."); return false; }
     clip.cuts = before; checkpoint(); clip.cuts.push([a, b]);
     mergeCuts(clip);
     ed.dirty = true;
