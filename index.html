@@ -3813,6 +3813,11 @@ window.EDV_openClass = (() => {
     newRecording();
   };
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && status === "countdown") cancelCountdown(); });
+  // Esc en el editor: deja de tener seleccionado el zoom, texto o foto (se quita la guía punteada)
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || !ed.open || !ed.sel || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "")) return;
+    ed.sel = null; renderAll(); drawEditor();
+  });
   window.addEventListener("beforeunload", (e) => {
     const edUnsaved = ed.clips.length && (ed.dirty || (ed.exportBlob && !ed.exportedSaved));
     if (status === "recording" || status === "paused" || (status === "done" && !downloaded) || edUnsaved) { e.preventDefault(); e.returnValue = ""; }
@@ -5085,6 +5090,8 @@ window.EDV_openClass = (() => {
   function drawSelection(c, clip, W, H, base) {
     const { kind, id } = ed.sel, it = (ed[kind] || []).find((x) => x.id === id);
     if (!it || it.clipId !== clip.id) return;
+    // la guía punteada solo se ve mientras ese zoom, texto o foto está en pantalla
+    if (it.start != null && it.end != null) { const ct = edVideo.currentTime; if (ct < it.start - 0.04 || ct > it.end + 0.04) return; }
     c.save();
     c.setLineDash([base * 0.015, base * 0.01]); c.lineWidth = Math.max(2, base * 0.004); c.strokeStyle = "#D9B98C";
     if (kind === "texts") {
@@ -6497,7 +6504,8 @@ window.EDV_openClass = (() => {
       if (!clipById(it.clipId)) return;
       list.append(itemCard("zooms", it, `Zoom ${i + 1}`,
         [rangeRow("Acercar", 1.2, 4, 0.1, it.scale, "×", (v) => (it.scale = v)),
-         h("p", { class: "tip", style: "margin:0" }, ed.sel && ed.sel.id === it.id ? "Toca el video para elegir la zona. El recuadro dorado muestra lo que se verá." : "Selecciónalo y toca el video para elegir la zona.")]));
+         h("p", { class: "tip", style: "margin:0" }, ed.sel && ed.sel.id === it.id ? "Toca el video para elegir la zona. El recuadro dorado muestra lo que se verá (no sale en tu video final)." : "Selecciónalo y toca el video para elegir la zona."),
+         ...(ed.sel && ed.sel.id === it.id ? [h("button", { class: "btn sm", style: "margin-top:4px", onclick: (e) => { e.stopPropagation(); ed.sel = null; renderAll(); drawEditor(); } }, "✓ Listo, quitar el recuadro")] : [])]));
     });
   }
   function renderMarks() {
