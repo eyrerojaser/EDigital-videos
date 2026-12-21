@@ -459,6 +459,14 @@ body.phone-cam > *:not(#pc):not(script):not(dialog) { display: none !important; 
 .magic-res li { display: flex; gap: 6px; align-items: baseline; }
 .magic-res li .st { flex: 0 0 1.2em; }
 .magic-res .btn-row { margin: 0; }
+.ia-res { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.ia-card { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; background: var(--soft); font-size: .86rem; }
+.ia-card h4 { margin: 0 0 4px; font-size: .78rem; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.ia-card .ia-line { display: flex; gap: 6px; align-items: flex-start; padding: 3px 0; border-bottom: 1px dashed var(--line); }
+.ia-card .ia-line:last-child { border-bottom: 0; }
+.ia-card .ia-line span { flex: 1; min-width: 0; }
+.ia-card pre { white-space: pre-wrap; font: inherit; margin: 0; }
+.ia-card .icon-btn { flex: 0 0 auto; font-size: .74rem; padding: 2px 6px; }
 .asr-bar { height: 8px; border-radius: 6px; background: var(--soft); border: 1px solid var(--line); overflow: hidden; margin-top: 8px; }
 .asr-bar > div { height: 100%; width: 0; background: linear-gradient(90deg, #C9437E, #E05A93); transition: width .3s; }
 .dest-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
@@ -1361,6 +1369,18 @@ kbd { font: 500 .8em var(--mono); border: 1px solid var(--line); border-bottom-w
           </div>
             <p class="tip" style="margin:6px 0 0">El video final se crea reproduciéndolo, así que tarda lo mismo que dura. Mantén esta pestaña abierta mientras tanto.</p>
         </div>
+        <details class="sec ia-box" data-sec="ia" open id="iaBox"><summary>🤖 Ideas para publicar con IA</summary>
+          <p class="tip" style="margin:0 0 6px">Claude lee lo que dices en tu video y te da el hook, las frases para la pantalla, tu texto para Instagram y Facebook, hashtags y título. Cuesta 1 o 2 centavos por video, de tu crédito de Claude.</p>
+          <p class="tip" id="iaNoSubs" style="margin:0 0 6px" hidden>💡 Para que sepa lo que dices, primero crea los subtítulos en <b>💬 Subtítulos › 🪄 Crear subtítulos</b>. O cuéntale aquí abajo de qué trata.</p>
+          <textarea id="iaAbout" rows="2" maxlength="1500" placeholder="De qué trata tu video y a quién va dirigido (opcional)"></textarea>
+          <div class="btn-row" style="margin-top:6px"><button class="btn primary" id="iaDo">🤖 Darme ideas</button></div>
+          <details style="margin-top:6px"><summary class="tip" style="cursor:pointer">🔑 Tu contraseña de la IA</summary>
+            <input type="password" id="iaPass" autocomplete="off" placeholder="La que pusiste en Netlify (APP_PASSWORD)" style="margin-top:6px">
+            <p class="tip" style="margin:4px 0 0">Se guarda en esta computadora. Así nadie más puede usar tu crédito de Claude.</p>
+          </details>
+          <p class="tip" id="iaTxt" style="margin:6px 0 0"></p>
+          <div id="iaRes"></div>
+        </details>
         <div class="voice-card" id="outroCard">
           <label class="check"><input type="checkbox" id="outroOn"> 🎬 <b>Cierre con tu marca</b> al final del video</label>
           <div id="outroOpts" hidden>
@@ -6262,6 +6282,68 @@ window.EDV_openClass = (() => {
     document.querySelectorAll("#asrQ button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
   }));
   document.querySelectorAll("#asrQ button").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.v === asr.q)));
+  // ---------- 🤖 Ideas para publicar con IA (Claude, a través de tu función escondida en Netlify) ----------
+  try { $("iaPass").value = localStorage.getItem("edigital-ia-pass") || ""; } catch {}
+  $("iaPass").addEventListener("input", (e) => { try { localStorage.setItem("edigital-ia-pass", e.target.value); } catch {} });
+  function iaTranscript() {
+    const out = [];
+    for (const c of ed.clips) for (const cap of c.captions || []) {
+      const o = toOut(c, cap.start); if (o == null || !String(cap.text || "").trim()) continue;
+      out.push([o, cap.text.trim()]);
+    }
+    out.sort((a, b) => a[0] - b[0]);
+    return out.map(([o, t]) => `[${o.toFixed(1)}s] ${t}`).join("\n");
+  }
+  function iaRender() { $("iaNoSubs").hidden = !!iaTranscript(); }
+  const copyTxt = (t, btn) => { (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => { if (btn) { const o = btn.textContent; btn.textContent = "✓ Copiado"; setTimeout(() => (btn.textContent = o), 1400); } }).catch(() => notify("No se pudo copiar. Selecciona el texto y usa Ctrl + C.")); };
+  // pone una frase como texto en el video, en el segundo indicado (tiempo del video final)
+  function iaAddText(text, at, opts = {}) {
+    const t = clamp(at, 0, Math.max(0, vidTotal - 0.5));
+    const seg = segs.find((x) => t >= x.o && t < x.o + x.d) || segs[segs.length - 1]; if (!seg) return null;
+    const ct = seg.a + (t - seg.o) * seg.sp, clip = seg.clip;
+    const S = typeof styleNow === "function" ? styleNow() : null;
+    const it = Object.assign({ id: nid(), clipId: clip.id, start: ct, end: Math.min(clip.duration, ct + (opts.dur || 2.5) * seg.sp), text, x: 0.5, y: opts.y ?? 0.2, size: opts.size || 7, color: S ? S.color : "#FFFFFF", box: !S || S.id !== "minimal", anim: "pop" }, S ? { font: S.font } : {});
+    ed.texts.push(it); return it;
+  }
+  async function iaRun() {
+    const btn = $("iaDo"), say = (t) => { $("iaTxt").textContent = t; };
+    const transcript = iaTranscript(), about = $("iaAbout").value.trim();
+    if (!transcript && !about) { say("Primero crea los subtítulos (pestaña 💬 Subtítulos) o cuéntale de qué trata tu video."); $("iaNoSubs").hidden = false; return; }
+    const pass = $("iaPass").value.trim();
+    if (!pass) { say("Escribe tu contraseña de la IA (🔑, aquí abajo). Es la que pusiste en Netlify."); document.querySelector("#iaBox details").open = true; $("iaPass").focus(); return; }
+    btn.disabled = true; btn.textContent = "🤖 Pensando…"; say("Claude está viendo tu video… tarda unos segundos.");
+    try {
+      const r = await fetch("/.netlify/functions/ia", { method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ pass, transcript, about, dur: total, vertical: ed.H > ed.W, dest: ed.dest || null, lang: capLang(), brand: (brand && brand.sub) || "" }) });
+      const j = await r.json().catch(() => ({}));
+      if (r.status === 401) throw new Error("La contraseña no coincide con la que pusiste en Netlify (APP_PASSWORD).");
+      if (r.status === 404) throw new Error("Todavía no está activada la IA en tu página. Revisa los pasos de Netlify.");
+      if (j.error === "falta-config") throw new Error("Falta poner tu clave de Claude o tu contraseña en Netlify.");
+      if (!r.ok || !j.ok) throw new Error(j.detail ? "Claude dijo: " + j.detail : "No se pudo hablar con Claude. Intenta otra vez en un momento.");
+      ed.iaIdeas = j.ideas; ed.dirty = true; iaShow(j.ideas); say("✓ Listo. Copia lo que te guste o ponlo directo en tu video.");
+    } catch (e) { say(e.message || "No se pudo hablar con Claude."); }
+    btn.disabled = false; btn.textContent = "🤖 Darme ideas";
+  }
+  function iaShow(I) {
+    const box = $("iaRes"); box.textContent = ""; if (!I) return;
+    const wrap = h("div", { class: "ia-res" });
+    const cpy = (t) => h("button", { class: "icon-btn", onclick: (e) => copyTxt(t, e.currentTarget) }, "Copiar");
+    if (Array.isArray(I.hooks) && I.hooks.length) wrap.append(h("div", { class: "ia-card" }, h("h4", {}, "🎣 Hook para los primeros 3 segundos"),
+      ...I.hooks.map((t) => h("div", { class: "ia-line" }, h("span", {}, t), cpy(t),
+        h("button", { class: "icon-btn", title: "Lo pone grande al principio del video", onclick: () => { checkpoint(); iaAddText(t, 0, { dur: 3, size: 8, y: 0.18 }); checkpoint(); renderAll(); seekOut(0); drawEditor(); notify("🎣 Hook puesto al principio. Muévelo o cámbialo en 🅰️ Texto."); } }, "＋ Al video")))));
+    if (Array.isArray(I.frases) && I.frases.length) wrap.append(h("div", { class: "ia-card" }, h("h4", {}, "💬 Frases para la pantalla",
+        h("button", { class: "icon-btn", onclick: () => { checkpoint(); let n = 0; for (const f of I.frases) if (iaAddText(f.texto, +f.t || 0, { dur: 2.5 })) n++; checkpoint(); renderAll(); drawEditor(); notify(`💬 Puse ${n} frases en tu video. Revísalas en 🅰️ Texto.`); } }, "＋ Poner todas")),
+      ...I.frases.map((f) => h("div", { class: "ia-line" }, h("span", {}, `${Math.floor((+f.t || 0) / 60)}:${String(Math.floor((+f.t || 0) % 60)).padStart(2, "0")} · ${f.texto}`),
+        h("button", { class: "icon-btn", onclick: () => { checkpoint(); iaAddText(f.texto, +f.t || 0); checkpoint(); renderAll(); seekOut(+f.t || 0); drawEditor(); } }, "＋")))));
+    if (I.caption) wrap.append(h("div", { class: "ia-card" }, h("h4", {}, "📝 Texto para Instagram y Facebook", cpy(I.caption + (I.hashtags && I.hashtags.length ? "\n\n" + I.hashtags.join(" ") : ""))), h("pre", {}, I.caption)));
+    if (Array.isArray(I.hashtags) && I.hashtags.length) wrap.append(h("div", { class: "ia-card" }, h("h4", {}, "#️⃣ Hashtags", cpy(I.hashtags.join(" "))), h("pre", {}, I.hashtags.join(" "))));
+    if (I.titulo || I.miniatura) wrap.append(h("div", { class: "ia-card" }, h("h4", {}, "▶️ YouTube"),
+      ...(I.titulo ? [h("div", { class: "ia-line" }, h("span", {}, h("b", {}, "Título: "), I.titulo), cpy(I.titulo))] : []),
+      ...(I.miniatura ? [h("div", { class: "ia-line" }, h("span", {}, h("b", {}, "Miniatura: "), I.miniatura), cpy(I.miniatura))] : [])));
+    if (I.consejo) wrap.append(h("div", { class: "ia-card" }, h("h4", {}, "💡 Consejo"), h("pre", {}, I.consejo)));
+    box.append(wrap);
+  }
+  $("iaDo").onclick = iaRun;
   function renderSubs() {
     $("capShow").checked = ed.capShow;
     const lang = capLang();
@@ -7466,7 +7548,7 @@ window.EDV_openClass = (() => {
   })();
   function renderAll() {
     if (!ed.open) return;
-    renderVideos(); renderCut(); renderVoice(); renderMusic(); renderOutro(); renderReels(); renderSubs(); renderTexts(); renderZooms(); renderMarks(); renderPhotos(); renderMainFrame(); renderExport(); renderTimeline();
+    renderVideos(); renderCut(); renderVoice(); renderMusic(); renderOutro(); renderReels(); renderSubs(); renderTexts(); renderZooms(); renderMarks(); renderPhotos(); renderMainFrame(); renderExport(); iaRender(); renderTimeline();
   }
   function showEditor(on) {
     ed.open = on;

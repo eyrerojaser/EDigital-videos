@@ -1,0 +1,3 @@
+# Solo indica dónde están las funciones; la publicación sigue igual que siempre.
+[functions]
+  directory = "netlify/functions"
