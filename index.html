@@ -1162,6 +1162,8 @@ kbd { font: 500 .8em var(--mono); border: 1px solid var(--line); border-bottom-w
       <div class="tabpane" data-pane="zoom" hidden>
         <p class="tip">Acerca una parte de la pantalla. Agrega un zoom y toca sobre el video la zona que quieres acercar.</p>
         <button class="btn sm" id="zoomAdd">＋ Agregar zoom aquí</button>
+        <div class="btn-row" style="margin:6px 0 0"><button class="btn sm" id="zoomAuto">✨ Zoom automático</button><button class="btn sm" id="zoomAutoDel" hidden>Quitar los automáticos</button></div>
+        <p class="tip" id="zoomAutoTip" style="margin:6px 0 0">La app revisa tu video y pone un zoom donde algo cambia en la pantalla (escribes, abres algo, tocas un botón). Luego los mueves o borras a tu gusto.</p>
         <div class="list" id="zoomList" data-empty="Aún no hay zooms."></div>
       </div>
 
@@ -6007,7 +6009,103 @@ window.EDV_openClass = (() => {
         [ta, fontPick(it), rangeRow("Tamaño", 3, 16, 0.5, it.size, "", (v) => (it.size = v)), sw, box, rotRow(it), animRow(it)]));
     }
   }
+  // ✨ Zoom automático: se mira el video cuadro por cuadro (en chiquito) y donde algo cambia
+  // en una parte de la pantalla se pone un zoom hacia ahí. No se usa internet ni nada de pago.
+  let autoZoomBusy = false;
+  async function autoZoom() {
+    if (autoZoomBusy || ed.exporting) return;
+    if (!segs.length) { notify("Primero agrega un video."); return; }
+    autoZoomBusy = true; pause();
+    const btn = $("zoomAuto"), old = btn.textContent; btn.disabled = true;
+    const found = [];
+    try {
+      const byClip = new Map();
+      for (const s of segs) { if (!byClip.has(s.clip)) byClip.set(s.clip, []); byClip.get(s.clip).push([s.a, s.b]); }
+      const totalSrc = [...byClip.values()].flat().reduce((n, [a, b]) => n + (b - a), 0);
+      const step = Math.max(0.5, totalSrc / 500); // como mucho ~500 cuadros: rápido aunque el video sea largo
+      let doneSrc = 0;
+      for (const [clip, ranges] of byClip) {
+        const v = document.createElement("video");
+        v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = clip.url;
+        await new Promise((r, j) => { v.onloadeddata = r; v.onerror = j; setTimeout(r, 8000); });
+        const iw = v.videoWidth || 1280, ih = v.videoHeight || 720;
+        const GW = 48, GH = Math.max(12, Math.round(GW * ih / iw)), SW = GW * 4, SH = GH * 4;
+        const cv = document.createElement("canvas"); cv.width = SW; cv.height = SH;
+        const cx = cv.getContext("2d", { willReadFrequently: true });
+        const seekTo = (t) => new Promise((r) => { const done = () => { v.removeEventListener("seeked", done); r(); }; v.addEventListener("seeked", done); v.currentTime = t; setTimeout(done, 1500); });
+        // 1) cada muestra: qué cuadritos cambiaron respecto a la anterior
+        const samples = [];
+        for (const [a, b] of ranges) {
+          let prev = null;
+          for (let t = a; t < b; t += step) {
+            await seekTo(t);
+            cx.drawImage(v, 0, 0, SW, SH);
+            const d = cx.getImageData(0, 0, SW, SH).data, g = new Float32Array(GW * GH);
+            for (let y = 0; y < SH; y++) for (let x = 0; x < SW; x++) { const i = (y * SW + x) * 4; g[((y >> 2) * GW) + (x >> 2)] += d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11; }
+            if (prev) { const ch = new Uint8Array(GW * GH); for (let k = 0; k < g.length; k++) ch[k] = Math.abs(g[k] - prev[k]) / 16 > 10 ? 1 : 0; samples.push({ t, ch }); }
+            prev = g;
+            doneSrc += step; btn.textContent = `Revisando tu video… ${Math.min(99, Math.round(doneSrc / totalSrc * 100))}%`;
+          }
+        }
+        v.removeAttribute("src"); v.load();
+        if (!samples.length) continue;
+        // 2) lo que se mueve casi siempre (por ejemplo tu cámara en la burbujita) no cuenta
+        const often = new Uint16Array(GW * GH);
+        for (const sm of samples) for (let k = 0; k < often.length; k++) often[k] += sm.ch[k];
+        // (se agranda un poquito la zona para que no se cuelen los bordes de la burbuja)
+        const hot = new Uint8Array(GW * GH), lim = Math.max(2, samples.length * 0.2);
+        for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
+          if (often[y * GW + x] <= lim) continue;
+          for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const yy = y + dy, xx = x + dx; if (yy >= 0 && yy < GH && xx >= 0 && xx < GW) hot[yy * GW + xx] = 1; }
+        }
+        const busy = (k) => hot[k] === 1;
+        // la parte del video donde pasan cosas (por ejemplo, solo el teléfono, sin las franjas negras)
+        let qx0 = GW, qy0 = GH, qx1 = -1, qy1 = -1;
+        for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) if (often[y * GW + x] >= 2) { qx0 = Math.min(qx0, x); qx1 = Math.max(qx1, x); qy0 = Math.min(qy0, y); qy1 = Math.max(qy1, y); }
+        if (qx1 < 0) continue;
+        const QW = qx1 - qx0 + 1, QH = qy1 - qy0 + 1;
+        // 3) un cambio "en una parte" (no toda la pantalla, que es cambiar de página o mover todo)
+        const ev = samples.map((sm) => {
+          let n = 0, x0 = GW, y0 = GH, x1 = -1, y1 = -1, sx = 0, sy = 0;
+          for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) { const k = y * GW + x; if (!sm.ch[k] || busy(k)) continue; n++; sx += x; sy += y; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+          const frac = n / (QW * QH);
+          if (n < Math.max(4, QW * QH * 0.004) || frac > 0.3) return null; // muy poquito es ruido; mucho es que cambió toda la pantalla
+          const bw = (x1 - x0 + 1) / QW, bh = (y1 - y0 + 1) / QH;
+          if ((bw > 0.6 && bh > 0.6) || bw > 0.75) return null; // casi todo el ancho: acercar no ayuda (es una barra o algo que se desliza)
+          return { t: sm.t, x: (sx / n + 0.5) / GW, y: (sy / n + 0.5) / GH, bw, bh };
+        });
+        // 4) se juntan los cambios seguidos en el mismo lugar
+        let cur = null; const groups = [];
+        for (const e of ev) {
+          if (e && cur && Math.hypot(e.x - cur.x, e.y - cur.y) < 0.18 && e.t - cur.last <= Math.max(step * 2.5, 3.5)) {
+            cur.n++; cur.last = e.t; cur.x += (e.x - cur.x) / cur.n; cur.y += (e.y - cur.y) / cur.n; cur.bw = Math.max(cur.bw, e.bw); cur.bh = Math.max(cur.bh, e.bh);
+          } else if (e) { if (cur) groups.push(cur); cur = { first: e.t, last: e.t, n: 1, x: e.x, y: e.y, bw: e.bw, bh: e.bh }; }
+        }
+        if (cur) groups.push(cur);
+        // 5) zooms: no muy seguidos, que no tapen los que ya pusiste
+        const mine = ed.zooms.filter((z) => z.clipId === clip.id);
+        let lastEnd = -1e9;
+        for (const gp of groups) {
+          const start = Math.max(0, gp.first - step - 0.4);
+          const end = Math.min(clip.duration, Math.max(gp.last + 1.2, start + 2.5), start + 8);
+          if (start < lastEnd + 1.5) continue;
+          if (mine.some((z) => start < z.end + 0.5 && end > z.start - 0.5)) continue;
+          const scale = Math.round(clamp(0.55 / Math.max(gp.bw, gp.bh * 0.8, 0.12), 1.4, 2.2) * 10) / 10;
+          const it = { id: nid(), clipId: clip.id, start, end, x: clamp(gp.x, 0.08, 0.92), y: clamp(gp.y, 0.08, 0.92), scale, auto: true };
+          found.push(it); lastEnd = end;
+        }
+      }
+    } catch (e) { console.warn(e); }
+    btn.textContent = old; btn.disabled = false; autoZoomBusy = false;
+    if (!found.length) { notify("No encontré partes donde valga la pena acercar. Puedes poner zooms a mano con «＋ Agregar zoom aquí»."); renderAll(); return; }
+    checkpoint(); ed.zooms.push(...found); ed.zooms.sort((a, b) => a.start - b.start); ed.dirty = true; checkpoint();
+    renderAll(); drawEditor();
+    notify(`✨ Puse ${found.length} zoom${found.length === 1 ? "" : "s"}. Dale play para verlos. Si alguno no te gusta, selecciónalo y bórralo, o toca ↶ para quitarlos todos.`);
+  }
+  $("zoomAuto").onclick = autoZoom;
+  $("zoomAutoDel").onclick = () => { checkpoint(); ed.zooms = ed.zooms.filter((z) => !z.auto); ed.dirty = true; checkpoint(); renderAll(); drawEditor(); };
   function renderZooms() {
+    $("zoomAutoDel").hidden = !ed.zooms.some((z) => z.auto);
     const list = $("zoomList"); list.textContent = "";
     ed.zooms.forEach((it, i) => {
       if (!clipById(it.clipId)) return;
