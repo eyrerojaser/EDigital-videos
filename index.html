@@ -4830,7 +4830,7 @@ window.EDV_openClass = (() => {
     c.save();
     if (MF) { // el marco va debajo del video (y gira un poquito si es Polaroid)
       if (F.rot) { const cx = F.D.x + F.D.w / 2, cy = F.D.y + F.D.h / 2; c.translate(cx, cy); c.rotate(F.rot); c.translate(-cx, -cy); }
-      drawMarco(c, { frame: MF.kind, cap: MF.cap, user: MF.user, pcol: MF.pcol, tape: MF.tape }, F.D, base);
+      drawMarco(c, { frame: MF.kind, cap: MF.cap, user: MF.user, pcol: MF.pcol, tape: MF.tape, ppat: MF.ppat }, F.D, base);
       if (MF.kind === "phone") { roundRect(c, F.D.x, F.D.y, F.D.w, F.D.h, F.D.w * 0.08); c.clip(); }
       else if (MF.kind === "round" || MF.kind === "white") { roundRect(c, F.D.x, F.D.y, F.D.w, F.D.h, base * 0.014); c.clip(); }
       else if (MF.kind === "story") { roundRect(c, F.D.x, F.D.y, F.D.w, F.D.h, F.D.w * 0.04); c.clip(); }
@@ -6807,8 +6807,39 @@ window.EDV_openClass = (() => {
   // Marcos para fotos y videos pequeños
   const FRAMES = [["none", "Sin marco"], ["round", "Redondeado"], ["polaroid", "📷 Polaroid"], ["phone", "📱 Teléfono"], ["gold", "✨ Dorado"], ["white", "Borde blanco"], ["post", "▢ Publicación"], ["story", "▯ Historia"]];
   const POLA_COLORS = [["white", "Blanco", "#FBF8F3", "#3A2A31"], ["pink", "Rosado", "#F7D3E2", "#7A2E52"], ["cream", "Crema", "#F1E4CC", "#5A4330"], ["kraft", "Papel kraft", "#C9A47A", "#3B2A1C"], ["black", "Negro", "#1E1A1C", "#F7D3E2"], ["gold", "Dorado", "#D9B98C", "#3A2A31"]];
+  // Diseños del borde del Polaroid: corazoncitos, rayitas, florecitas, puntitos y cuadritos
+  const POLA_PATS = [["none", "Liso"], ["hearts", "♥ Corazoncitos"], ["stripes", "▥ Rayitas"], ["flowers", "✿ Florecitas"], ["dots", "• Puntitos"], ["gingham", "▦ Cuadritos"]];
+  const patCache = new Map();
+  function polaPattern(c, kind, col, w) {
+    const size = Math.max(16, Math.round(w * (kind === "hearts" || kind === "flowers" ? 0.11 : kind === "gingham" ? 0.07 : 0.06))), key = kind + col + size;
+    let tile = patCache.get(key);
+    if (!tile) {
+      tile = document.createElement("canvas"); tile.width = tile.height = size; const t = tile.getContext("2d"), s = size;
+      const ink = col === "black" ? "rgba(240,166,198,.75)" : col === "pink" ? "rgba(201,67,126,.45)" : col === "kraft" ? "rgba(255,255,255,.55)" : col === "gold" ? "rgba(255,255,255,.6)" : "rgba(224,90,147,.42)";
+      const ink2 = col === "black" ? "rgba(217,185,140,.8)" : "rgba(217,185,140,.85)";
+      t.fillStyle = ink; t.strokeStyle = ink;
+      if (kind === "hearts") {
+        const hx = (x, y, r) => { t.beginPath(); t.moveTo(x, y + r * 0.9); t.bezierCurveTo(x - r * 1.3, y, x - r * 0.6, y - r * 1.1, x, y - r * 0.35); t.bezierCurveTo(x + r * 0.6, y - r * 1.1, x + r * 1.3, y, x, y + r * 0.9); t.fill(); };
+        hx(s * 0.27, s * 0.3, s * 0.17); hx(s * 0.76, s * 0.77, s * 0.15);
+      } else if (kind === "stripes") {
+        t.lineWidth = s * 0.17; for (let k = -1; k <= 2; k++) { t.beginPath(); t.moveTo(k * s - s * 0.1, s * 1.1); t.lineTo(k * s + s * 1.1, -s * 0.1); t.stroke(); }
+      } else if (kind === "flowers") {
+        const fl = (x, y, r) => { for (let a = 0; a < 5; a++) { const an = a * Math.PI * 2 / 5; t.beginPath(); t.arc(x + Math.cos(an) * r * 0.62, y + Math.sin(an) * r * 0.62, r * 0.42, 0, Math.PI * 2); t.fill(); } t.fillStyle = ink2; t.beginPath(); t.arc(x, y, r * 0.3, 0, Math.PI * 2); t.fill(); t.fillStyle = ink; };
+        fl(s * 0.27, s * 0.27, s * 0.2); fl(s * 0.77, s * 0.76, s * 0.17);
+      } else if (kind === "dots") {
+        for (const [x, y] of [[0.25, 0.25], [0.75, 0.75]]) { t.beginPath(); t.arc(s * x, s * y, s * 0.09, 0, Math.PI * 2); t.fill(); }
+      } else if (kind === "gingham") {
+        t.globalAlpha = 0.55; t.fillRect(0, 0, s / 2, s); t.fillRect(0, 0, s, s / 2); t.globalAlpha = 1;
+      }
+      patCache.set(key, tile);
+    }
+    return c.createPattern(tile, "repeat");
+  }
   function polaRow(obj, onChange) {
-    return h("div", {}, h("span", { class: "row-head" }, "Color del Polaroid"),
+    return h("div", {}, h("span", { class: "row-head" }, "Diseño del Polaroid"),
+      h("div", { class: "anim-seg frame-seg", style: "margin-bottom:6px" }, ...POLA_PATS.map(([v, l]) => h("button", { "aria-pressed": String((obj.ppat || "none") === v),
+        onclick: () => { checkpoint(); obj.ppat = v; ed.dirty = true; checkpoint(); onChange(); } }, l))),
+      h("span", { class: "row-head" }, "Color del Polaroid"),
       h("div", { class: "anim-seg frame-seg" }, ...POLA_COLORS.map(([v, l, bg]) => h("button", { "aria-pressed": String((obj.pcol || "white") === v),
         onclick: () => { checkpoint(); obj.pcol = v; ed.dirty = true; checkpoint(); onChange(); } }, h("span", { style: `display:inline-block;width:10px;height:10px;border-radius:50%;background:${bg};border:1px solid #0002;margin-right:4px;vertical-align:-1px` }), l))),
       h("label", { class: "check", style: "margin-top:6px" }, h("input", { type: "checkbox", checked: !!obj.tape, onchange: (e) => { checkpoint(); obj.tape = e.target.checked; ed.dirty = true; checkpoint(); onChange(); } }), " 🎀 Con cinta adhesiva arriba"));
@@ -6846,6 +6877,8 @@ window.EDV_openClass = (() => {
       const PC = POLA_COLORS.find((x) => x[0] === (it.pcol || "white")) || POLA_COLORS[0];
       c.fillStyle = PC[2]; c.fillRect(r.x - p, r.y - p, w + p * 2, r.h + p + pb);
       c.shadowColor = "transparent";
+      const pat = it.ppat && it.ppat !== "none" ? polaPattern(c, it.ppat, PC[0], w) : null;
+      if (pat) { c.save(); c.fillStyle = pat; c.translate(r.x - p, r.y - p); c.fillRect(0, 0, w + p * 2, r.h + p + pb); c.restore(); }
       if (it.tape) { // cinta adhesiva arriba, un poquito torcida
         c.save(); c.translate(r.x + w / 2, r.y - p); c.rotate(-0.05);
         c.fillStyle = "rgba(240,166,198,.78)"; c.fillRect(-w * 0.16, -p * 0.9, w * 0.32, p * 1.8);
@@ -6856,6 +6889,10 @@ window.EDV_openClass = (() => {
       if (cap) {
         let fs = pb * 0.42; c.font = `700 ${fs}px "Caveat", "Segoe Print", cursive`;
         const tw = c.measureText(cap).width; if (tw > w * 0.95) { fs *= (w * 0.95) / tw; c.font = `700 ${fs}px "Caveat", "Segoe Print", cursive`; }
+        if (pat) { // con diseño, el texto va sobre una etiqueta lisa para que se lea
+          const tw2 = c.measureText(cap).width, lw = Math.min(w * 0.98, tw2 + fs * 1.1), lh = fs * 1.35;
+          c.fillStyle = PC[2]; roundRect(c, r.x + w / 2 - lw / 2, r.y + r.h + pb * 0.5 - lh / 2, lw, lh, lh * 0.3); c.fill();
+        }
         c.fillStyle = PC[3]; c.textAlign = "center"; c.textBaseline = "middle";
         c.fillText(cap, r.x + w / 2, r.y + r.h + pb * 0.5);
       }
