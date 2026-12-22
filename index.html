@@ -1475,6 +1475,7 @@ kbd { font: 500 .8em var(--mono); border: 1px solid var(--line); border-bottom-w
           </div>
           <p class="tip" id="vfNoLayers" hidden>Este video no tiene la cámara guardada aparte (se grabó antes de esta mejora o lo subiste de tu computadora), así que la burbuja se queda donde estaba. Puedes encuadrarlo y acercarlo igual.</p>
         </div>
+        <label class="check" id="introEdRow" hidden style="margin:0 0 8px"><input type="checkbox" id="introEdShow"> 🎬 Mostrar la pantalla de inicio con mi marca (primeros 3 s)</label>
         <details class="sec" data-sec="clips" open id="clipsBox"><summary>🎞 Videos de este proyecto</summary>
           <p class="tip" style="margin:0 0 6px">Une varias grabaciones en un solo video. Se reproducen en este orden.</p>
           <div class="list" id="clipList" data-empty="Todavía no hay videos."></div>
@@ -3421,8 +3422,10 @@ window.EDV_openClass = (() => {
 
   // ---------- Tu marca: logo en el video y pantalla de inicio ----------
   const BRAND_KEY = "edigital-marca", INTRO_MS = 3000;
-  const brand = { logo: null, logoOn: false, logoPos: "tr", logoSize: 100, introOn: true, title: "EDigital Videos", sub: "", cover: null };
+  const brand = { logo: null, logoOn: false, logoPos: "tr", logoSize: 100, introOn: false, title: "EDigital Videos", sub: "", cover: null };
   try { Object.assign(brand, JSON.parse(localStorage.getItem(BRAND_KEY) || "{}")); } catch {}
+  // la pantalla de inicio ahora viene apagada (ocupaba los primeros segundos); se prende solo si tú la quieres
+  try { if (!localStorage.getItem("edigital-intro-v2")) { brand.introOn = false; localStorage.setItem("edigital-intro-v2", "1"); localStorage.setItem(BRAND_KEY, JSON.stringify(brand)); } } catch {}
   let brandImg = null, coverImg = null, introPreviewUntil = 0;
   function loadCoverImg() {
     coverImg = null;
@@ -3498,7 +3501,7 @@ window.EDV_openClass = (() => {
     try {
       const old = brand.cover;
       brand.cover = await shrinkImage(f, 1600, "image/jpeg");
-      brand.introOn = true; $("introToggle").checked = true;
+      brand.introOn = true; $("introToggle").checked = true; try { localStorage.removeItem("edigital-intro-ed"); } catch {} ed.introShow = true; if ($("introEdShow")) $("introEdShow").checked = true;
       try { localStorage.setItem(BRAND_KEY, JSON.stringify(brand)); }
       catch { brand.cover = await shrinkImage(f, 1100, "image/jpeg"); try { localStorage.setItem(BRAND_KEY, JSON.stringify(brand)); } catch { brand.cover = old; saveBrand(); notify("Esa foto es muy pesada para guardarla. Prueba con otra más liviana."); } }
       loadCoverImg();
@@ -3509,7 +3512,7 @@ window.EDV_openClass = (() => {
   $("logoRemove").onclick = () => { brand.logo = null; brand.logoOn = false; saveBrand(); loadBrandImg(); };
   $("logoToggle").onchange = (e) => { brand.logoOn = e.target.checked; saveBrand(); };
   $("logoSize").oninput = (e) => { brand.logoSize = +e.target.value; $("logoSizeOut").textContent = brand.logoSize + "%"; saveBrand(); };
-  $("introToggle").onchange = (e) => { brand.introOn = e.target.checked; saveBrand(); };
+  $("introToggle").onchange = (e) => { brand.introOn = e.target.checked; saveBrand(); try { localStorage.removeItem("edigital-intro-ed"); } catch {} ed.introShow = brand.introOn; if ($("introEdShow")) $("introEdShow").checked = ed.introShow; };
   $("introTitle").oninput = (e) => { brand.title = e.target.value; saveBrand(); };
   $("introSub").oninput = (e) => { brand.sub = e.target.value; saveBrand(); };
   $("introPreview").onclick = () => { introPreviewUntil = performance.now() + INTRO_MS; };
@@ -5257,7 +5260,7 @@ window.EDV_openClass = (() => {
       if (b) {
         drawLogo(W, H, c, b, F.layers.logoImg);
         const ms = ct * 1000, im = F.layers.meta.introMs || 3000;
-        if (b.introOn && ms < im) drawIntro(W, H, ms > im - 500 ? (im - ms) / 500 : 1, c, b, F.layers.logoImg, F.layers.coverImg);
+        if (b.introOn && ed.introShow && ms < im) drawIntro(W, H, ms > im - 500 ? (im - ms) / 500 : 1, c, b, F.layers.logoImg, F.layers.coverImg);
       }
     }
     // Letras detrás de ti: se dibujan las letras y encima se vuelve a poner tu figura recortada
@@ -6479,6 +6482,11 @@ window.EDV_openClass = (() => {
     if (!ed.seg) seekOut(0);
   };
 
+  // 🎬 La pantalla de inicio de las grabaciones viejas: escondida, salvo que la quieras ver
+  try { const v = localStorage.getItem("edigital-intro-ed"); ed.introShow = v == null ? !!brand.introOn : v === "1"; } catch { ed.introShow = !!brand.introOn; }
+  $("introEdShow").checked = !!ed.introShow;
+  $("introEdShow").onchange = (e) => { ed.introShow = e.target.checked; try { localStorage.setItem("edigital-intro-ed", ed.introShow ? "1" : ""); } catch {} ed.dirty = true; drawEditor(); };
+  function introEdRow() { $("introEdRow").hidden = !ed.clips.some((c) => c.layers && c.layers.meta && c.layers.meta.brand && c.layers.meta.brand.introOn); }
   // ---------- 📂 Elegir un video que ya está guardado en la app (Mis proyectos y Calendario) ----------
   async function appVideos() {
     const out = [];
@@ -8280,7 +8288,7 @@ window.EDV_openClass = (() => {
   })();
   function renderAll() {
     if (!ed.open) return;
-    renderVideos(); renderCut(); renderVoice(); renderMusic(); renderOutro(); renderReels(); renderSubs(); renderTexts(); renderZooms(); renderMarks(); renderPhotos(); renderMainFrame(); renderExport(); iaRender(); renderTimeline();
+    introEdRow(); renderVideos(); renderCut(); renderVoice(); renderMusic(); renderOutro(); renderReels(); renderSubs(); renderTexts(); renderZooms(); renderMarks(); renderPhotos(); renderMainFrame(); renderExport(); iaRender(); renderTimeline();
   }
   function showEditor(on) {
     ed.open = on;
