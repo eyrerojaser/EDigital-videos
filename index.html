@@ -981,7 +981,7 @@ kbd { font: 500 .8em var(--mono); border: 1px solid var(--line); border-bottom-w
       </div>
       <div class="voice-card cel-box" id="celBox" hidden>
         <b>📱 ¿Vas a enseñar una página o app web (como tu calendario)?</b>
-        <p class="tip" style="margin:4px 0 6px">En vertical, una pestaña normal se ve ancha y chiquita. Ábrela aquí en forma de celular: se ve como en el teléfono y <b>llena todo el video</b>.</p>
+        <p class="tip" style="margin:4px 0 6px">Ábrela aquí <b>en forma de celular</b>, sin necesitar teléfono: la página se acomoda como en el celular y <b>llena todo el video vertical</b>. Sirve para Reels y también para usarla después como <b>video pequeño encima</b> de otro video (apaga tu cámara si solo quieres la página).</p>
         <input type="text" id="celUrl" placeholder="Dirección, por ejemplo timebettercalendar.netlify.app" aria-label="Dirección de la página">
         <div class="btn-row" style="margin-top:6px">
           <button class="btn sm primary" id="celOpen">1 · Abrir como celular</button>
@@ -3119,6 +3119,8 @@ window.EDV_openClass = (() => {
     let u = $("celUrl").value.trim();
     if (!u) { notify("Pega la dirección de la página que quieres mostrar."); $("celUrl").focus(); return; }
     if (!/^https?:\/\//i.test(u)) u = "https://" + u;
+    // una página en forma de celular se graba en vertical: si estabas en horizontal, se cambia sola
+    if (layout !== "v") { const vb = document.querySelector('#layoutSeg button[data-v="v"]'); if (vb) { vb.click(); notify("📱 Cambié el formato a Vertical para que la página en forma de celular llene todo el video."); } }
     try { localStorage.setItem("edigital-cel-url", $("celUrl").value.trim()); } catch {}
     // ventana con la forma del video vertical (9:16) contando la barra de arriba de la ventana
     const h = Math.min(900, (screen.availHeight || 900) - 90), w = Math.round((h + 70) * 9 / 16);
@@ -8240,7 +8242,7 @@ window.EDV_openClass = (() => {
       fit: "Se ve todo el ancho de tu pantalla, más pequeño, y tu cámara va abajo.",
     }[vfit] + " Para elegir exactamente qué parte se ve, graba en Horizontal y en el editor usa Formato › Vertical.";
     $("verticalNote").hidden = layout !== "v" || scene.mode !== "pip";
-    $("celBox").hidden = layout !== "v" || scene.mode === "full";
+    $("celBox").hidden = scene.mode === "full" || scene.mode === "desk";
     $("vzoomBox").hidden = vfit !== "all";
     $("camVNote").hidden = layout !== "v" || scene.mode !== "full";
     $("stage").classList.toggle("vert", layout === "v");
