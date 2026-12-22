@@ -188,6 +188,8 @@ button, select { font: inherit; color: inherit; }
 .btn svg { width: 16px; height: 16px; flex: none; }
 .btn.rec { background: var(--rec); border-color: var(--rec); color: #fff; }
 .btn.rec.needs-src { opacity: .88; }
+.btn.glow { animation: glowKf 1s ease-in-out 5; }
+@keyframes glowKf { 50% { box-shadow: 0 0 0 6px rgba(201,67,126,.35); transform: scale(1.03); } }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 
 /* Resultado */
@@ -3220,9 +3222,11 @@ window.EDV_openClass = (() => {
     try { localStorage.setItem("edigital-cel-url", $("celUrl").value.trim()); } catch {}
     // ventana con la forma del video vertical (9:16) contando la barra de arriba de la ventana
     const h = Math.min(900, (screen.availHeight || 900) - 90), w = Math.round((h + 70) * 9 / 16);
-    const win = window.open(u, "edigital-celular", `popup=yes,width=${w},height=${h},left=${Math.max(0, (screen.availWidth || 1200) - w - 40)},top=20`);
+    const win = window.open(u, "edigital-celular", `popup=yes,width=${w},height=${h},left=${Math.round((screen.availLeft || 0) + 70)},top=20`); // a la izquierda: no tapa el botón «2 · Grabar esa ventana» de la derecha
     if (!win) { notify("El navegador bloqueó la ventana. Permite las ventanas emergentes para esta página (ícono en la barra de direcciones) y vuelve a tocar el botón."); return; }
     $("celNext").hidden = false; $("celPick").disabled = false;
+    notify("📱 Se abrió tu página en forma de celular. Ahora toca «2 · Grabar esa ventana» (aquí a la derecha), elige la pestaña «Ventana», escoge la de tu página y toca «Compartir».");
+    setTimeout(() => { try { $("celPick").scrollIntoView({ behavior: "smooth", block: "center" }); $("celPick").classList.add("glow"); setTimeout(() => $("celPick").classList.remove("glow"), 6000); } catch {} }, 300);
   };
   $("celPick").onclick = () => pickScreen("window");
   function drawVertical(W, H) {
