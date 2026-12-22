@@ -3162,7 +3162,9 @@ window.EDV_openClass = (() => {
     if (!sf) { drawScreenInto(0, 0, W, H); return; }
     // Si lo que compartes ya es vertical (una ventana de celular o la pantalla del teléfono), llena todo el video
     if (sf.h > sf.w * 1.15) {
-      const k = Math.min(W / sf.w, H / sf.h) * Math.max(1, vzoom.z * 0.8), dw = sf.w * k, dh = sf.h * k;
+      // casi la misma forma que el video: se llena todo (recorta un poquito los lados) en vez de dejar franjas negras
+      const near = (sf.w / sf.h) / (W / H) < 1.3;
+      const k = (near ? Math.max(W / sf.w, H / sf.h) : Math.min(W / sf.w, H / sf.h)) * Math.max(1, vzoom.z * 0.8), dw = sf.w * k, dh = sf.h * k;
       ctx.drawImage(sf.img, (W - dw) / 2, (H - dh) / 2, dw, dh);
       return;
     }
