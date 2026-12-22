@@ -5296,12 +5296,19 @@ window.EDV_openClass = (() => {
     else if (an === "left") { dx = -(1 - ease(kin)) * 0.45; dx -= (1 - ease(kout)) * 0.45; a = Math.min(clamp(lt / 0.15, 0, 1), clamp((it.end - ct) / 0.15, 0, 1)); }
     else if (an === "up") { dy = (1 - ease(kin)) * 0.18 + (1 - ease(kout)) * 0.18; }
     else if (an === "pulse") { s = 1 + 0.07 * Math.sin(lt * 6); }
-    else if (an === "burst") { // sale volando de la carpeta y al final regresa adentro
-      const kout2 = clamp(lt / 0.7, 0, 1), kback = clamp((it.end - ct) / 0.55, 0, 1);
-      const pr = (kout2 < 1 ? backOut(kout2) : 1) * ease(kback);
+    else if (an === "burst") { // sale volando en curva de la carpeta, flota suelta y al final regresa adentro
+      const sd = it.seed ?? 0.5, kout2 = clamp(lt / 0.85, 0, 1), kback = clamp((it.end - ct) / 0.6, 0, 1);
+      const go = kout2 < 1 ? backOut(kout2) : 1, back = ease(kback), pr = go * back;
+      const fly = Math.min(kout2, kback); // 0 dentro de la carpeta, 1 ya suelta
       dx = ((it.ox ?? it.x) - it.x) * (1 - pr); dy = ((it.oy ?? it.y) - it.y) * (1 - pr);
-      s = Math.max(0.05, 0.1 + 0.9 * pr); a = Math.min(clamp(lt / 0.06, 0, 1), clamp((it.end - ct) / 0.06, 0, 1));
-      return { a, s, dx, dy, rot: rot * Math.min(1, pr) };
+      dy -= Math.sin(Math.PI * clamp(pr, 0, 1)) * (1 - fly) * 0.16; // la curva: sube y cae en su lugar
+      // suelta: flota despacito, cada una a su ritmo
+      const t2 = ct * 1.7 + sd * 9;
+      dy += Math.sin(t2) * 0.007 * fly; dx += Math.cos(t2 * 0.8) * 0.004 * fly;
+      s = Math.max(0.05, 0.08 + 0.92 * pr) * (1 + 0.025 * Math.sin(t2 * 1.3) * fly);
+      a = Math.min(clamp(lt / 0.05, 0, 1), clamp((it.end - ct) / 0.05, 0, 1));
+      const spin = (sd > 0.5 ? 1 : -1) * 220 * (1 - clamp(pr, 0, 1));
+      return { a, s, dx, dy, rot: rot * Math.min(1, pr) + spin + Math.sin(t2 * 0.9) * 3 * fly };
     } else if (an === "folder") { // aparece, hace «clic» al abrirse y al cerrarse
       s = (kin < 1 ? backOut(kin) : 1);
       for (const ck of [it.clickA, it.clickB]) if (ck != null) s *= 1 - 0.13 * Math.exp(-Math.pow((ct - ck) / 0.09, 2));
@@ -7452,17 +7459,23 @@ window.EDV_openClass = (() => {
     const fw = vert ? 0.42 : 0.22, fx = 0.5, fy = vert ? 0.6 : 0.66;
     const clickA = st + 0.55, clickB = en - 0.75;
     const folder = { id: nid(), clipId: H0.clip.id, start: st, end: en, key: fkey, x: fx, y: fy, w: fw, round: false, gfx: true, anim: "folder", clickA, clickB, label: "📁 Carpeta · " + label };
-    // dónde caen: un collage arriba de la carpeta, sin salirse del video
-    const n = ims.length, cols = n <= 2 ? n : n <= 4 ? 2 : n <= 9 ? 3 : 4, rows = Math.ceil(n / cols);
-    const top = 0.06, bottom = fy - (fw * ed.W / ed.H) * 0.45 - 0.02, left = 0.06, right = 0.94;
-    const cw = (right - left) / cols, ch = (bottom - top) / rows;
+    // dónde caen: en abanico alrededor de la carpeta, sueltas por todo el video (sin salirse)
+    const n = ims.length, rx = vert ? 0.38 : 0.36, ryIn = vert ? 0.27 : 0.3, ryOut = vert ? 0.47 : 0.52;
+    const fHalfW = fw / 2, fHalfH = (fw * ed.W / ed.H) * 0.47; // tamaño de la carpeta, para no taparla
+    const step = Math.min(0.16, Math.max(0.09, 1.1 / n)), backStep = Math.min(0.12, 0.8 / n);
     const items = ims.map((m, i) => {
-      const r0 = Math.floor(i / cols), c0 = i % cols;
-      let w = cw * 1.05; const hFrac = (w * ed.W / m.ar) / ed.H; if (hFrac > ch * 1.1) w *= (ch * 1.1) / hFrac;
-      const jx = (Math.random() - 0.5) * cw * 0.25, jy = (Math.random() - 0.5) * ch * 0.2;
-      return { id: nid(), clipId: H0.clip.id, start: clickA + 0.05 + i * 0.06, end: clickB - 0.02 - (n - 1 - i) * 0.035, key: m.key,
-        x: +(left + cw * (c0 + 0.5) + jx).toFixed(3), y: +(top + ch * (r0 + 0.5) + jy).toFixed(3), w: +Math.min(w, 0.6).toFixed(3),
-        rot: Math.round((Math.random() - 0.5) * 22), frame: "white", round: false, anim: "burst", ox: fx, oy: fy, label: "📁 Sale de la carpeta" };
+      const k = n === 1 ? 0.5 : i / (n - 1), ang = Math.PI * (1.02 + 0.96 * k) + (Math.random() - 0.5) * 0.12; // de izquierda a derecha por arriba
+      const outer = n > 4 && i % 2 === 1, ry = outer ? ryOut : ryIn + (n <= 4 ? 0.1 : 0);
+      let x = fx + Math.cos(ang) * rx * (outer ? 1.05 : 0.9), y = fy + Math.sin(ang) * ry;
+      let w = (vert ? 0.3 : 0.18) * (n > 6 ? 0.82 : 1) * (0.9 + Math.random() * 0.2);
+      const hFrac = (w * ed.W / m.ar) / ed.H, maxH = vert ? 0.24 : 0.34; if (hFrac > maxH) w *= maxH / hFrac;
+      const hh = (w * ed.W / m.ar) / ed.H;
+      x = clamp(x, w / 2 + 0.02, 1 - w / 2 - 0.02); y = clamp(y, hh / 2 + 0.03, fy + fHalfH * 0.6);
+      // si quedaría encima de la carpeta, sube hasta quedar arriba de ella
+      if (Math.abs(x - fx) < fHalfW + w / 2 - 0.02 && y + hh / 2 > fy - fHalfH) y = Math.max(hh / 2 + 0.03, fy - fHalfH - hh / 2 - 0.01);
+      return { id: nid(), clipId: H0.clip.id, start: clickA + 0.05 + i * step, end: Math.max(clickA + 0.05 + i * step + 1.2, clickB - 0.02 - i * backStep), key: m.key, seed: +Math.random().toFixed(3),
+        x: +x.toFixed(3), y: +y.toFixed(3), w: +w.toFixed(3),
+        rot: Math.round((Math.random() - 0.5) * 26), frame: "white", round: false, anim: "burst", ox: fx, oy: fy, label: "📁 Sale de la carpeta" };
     });
     ed.images.push(folder, ...items); ed.dirty = true;
     checkpoint(); renderAll(); selectItem("images", folder.id); drawEditor();
