@@ -468,19 +468,63 @@ body.phone-cam > *:not(#pc):not(script):not(dialog) { display: none !important; 
 .pola-sw .dot { width: 26px; height: 26px; border-radius: 50%; border: 1px solid rgba(0,0,0,.18); cursor: pointer; padding: 0; font: 700 .7rem/1 inherit; color: var(--accent); background: conic-gradient(#E05A93, #F2B705, #3FA65F, #3B82D6, #9B6BD6, #E05A93); }
 .pola-sw .dot.auto { background: #fff; border: 1px dashed var(--accent); }
 .pola-sw .dot[aria-pressed="true"] { outline: 3px solid var(--accent); outline-offset: 2px; }
-.cal-wrap { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr); gap: 18px; align-items: start; }
-@media (max-width: 900px) { .cal-wrap { grid-template-columns: 1fr; } }
-@media (max-width: 600px) { .cal-grid .day { min-height: 52px; padding: 3px; } .cal-grid .chip { font-size: .58rem; } }
-.cal-top { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
-.cal-top h3 { flex: 1; text-align: center; margin: 0; font: 700 1.2rem var(--display); }
+.cal-wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; align-items: start; }
+.cal-below { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(260px, 1fr); gap: 18px; align-items: start; }
+@media (min-width: 1500px) { .cal-wrap { grid-template-columns: minmax(0, 1fr) 380px; } .cal-below { grid-template-columns: 1fr; } }
+@media (max-width: 900px) { .cal-below { grid-template-columns: 1fr; } }
+@media (max-width: 600px) { .cal-grid .day { min-height: 64px; padding: 3px; } .cal-grid .chip { font-size: .58rem; } .cal-grid .vthumbs i { width: 18px; } }
+.cal-card { padding: 18px 18px 20px; }
+.cal-top { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+.cal-top h3 { flex: 1; text-align: center; margin: 0; font: 800 1.55rem var(--display); letter-spacing: -.01em; min-width: 180px; }
+.cal-viewseg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 3px; background: var(--soft); }
+.cal-viewseg button { border: 0; background: none; font: inherit; font-size: .85rem; font-weight: 600; padding: 5px 12px; border-radius: 999px; cursor: pointer; color: var(--muted); }
+.cal-viewseg button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.cal-stats { display: flex; gap: 10px; flex-wrap: wrap; margin: 0 0 14px; }
+.cal-stat { flex: 1 1 150px; border-radius: 14px; padding: 8px 14px; background: linear-gradient(135deg, #FBE3EC, #F8EDF1); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; }
+.cal-stat b { font: 800 1.45rem var(--display); color: var(--accent); line-height: 1.1; }
+.cal-stat small { color: var(--muted); font-size: .8rem; }
+.cal-goal { display: flex; gap: 4px; margin-top: 3px; }
+.cal-goal i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--accent); }
+.cal-goal i.on { background: var(--accent); }
 .cal-post a.btn { text-decoration: none; color: inherit; }
 .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .cal-grid .dow { font-size: .72rem; font-weight: 700; color: var(--muted); text-align: center; padding: 2px 0; text-transform: uppercase; letter-spacing: .06em; }
-.cal-grid .day { min-height: 78px; border: 1px solid var(--line); border-radius: 10px; padding: 4px 5px; background: var(--soft); cursor: pointer; display: flex; flex-direction: column; gap: 3px; text-align: left; font: inherit; color: inherit; }
+.cal-grid .day { position: relative; min-height: clamp(86px, 14vh, 124px); border: 1px solid var(--line); border-radius: 12px; padding: 6px 7px; background: var(--soft); cursor: pointer; display: flex; flex-direction: column; gap: 4px; text-align: left; font: inherit; color: inherit; transition: transform .12s, box-shadow .12s, background .12s; }
+.cal-grid .day:hover { background: #fff; box-shadow: 0 6px 18px rgba(201,67,126,.14); transform: translateY(-1px); }
+.cal-grid .day .plus { position: absolute; right: 6px; top: 5px; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: #fff; font-weight: 800; display: none; align-items: center; justify-content: center; font-size: .95rem; line-height: 1; }
+.cal-grid .day:hover .plus, .cal-grid .day[aria-pressed="true"] .plus { display: flex; }
+.cal-grid .day.past .plus { display: none !important; }
+.cal-grid .day.drop { outline: 3px dashed var(--accent); outline-offset: -3px; background: #fff; }
+.cal-grid .vthumbs { display: flex; gap: 4px; flex-wrap: wrap; }
+.cal-grid .vthumbs i { width: 34px; aspect-ratio: 9 / 16; border-radius: 6px; background: #E9D3DC center / cover no-repeat; box-shadow: 0 2px 6px rgba(0,0,0,.15); position: relative; }
+.cal-grid .vthumbs i.h { aspect-ratio: 16 / 10; width: 44px; }
+.cal-grid .vthumbs i::after { content: ""; position: absolute; right: -3px; bottom: -3px; width: 10px; height: 10px; border-radius: 50%; background: var(--nc, var(--accent)); border: 2px solid #fff; }
+.cal-grid .vthumbs i.done { opacity: .5; }
+.cal-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+.cal-week .wd { border: 1px solid var(--line); border-radius: 14px; background: var(--soft); min-height: clamp(260px, 52vh, 420px); padding: 8px; display: flex; flex-direction: column; gap: 8px; cursor: pointer; transition: background .12s, box-shadow .12s; }
+.cal-week .wd:hover { background: #fff; box-shadow: 0 6px 18px rgba(201,67,126,.14); }
+.cal-week .wd.today { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.cal-week .wd.drop { outline: 3px dashed var(--accent); outline-offset: -3px; background: #fff; }
+.cal-week .wd .wh { display: flex; align-items: baseline; gap: 6px; }
+.cal-week .wd .wh b { font: 800 1.5rem var(--display); }
+.cal-week .wd .wh small { text-transform: uppercase; font-weight: 700; color: var(--muted); font-size: .72rem; letter-spacing: .06em; }
+.cal-week .vcard { border-radius: 12px; overflow: hidden; background: #2A1E24 center / cover no-repeat; aspect-ratio: 9 / 16; position: relative; color: #fff; display: flex; flex-direction: column; justify-content: flex-end; padding: 6px; box-shadow: 0 6px 16px rgba(0,0,0,.18); border: 0; font: inherit; text-align: left; cursor: pointer; }
+.cal-week .vcard.h { aspect-ratio: 16 / 11; }
+.cal-week .vcard::before { content: ""; position: absolute; inset: 40% 0 0; background: linear-gradient(transparent, rgba(0,0,0,.72)); }
+.cal-week .vcard > * { position: relative; }
+.cal-week .vcard b { font-size: .78rem; line-height: 1.15; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.cal-week .vcard small { font-size: .7rem; opacity: .9; display: flex; gap: 3px; align-items: center; }
+.cal-week .vcard .nd { width: 8px; height: 8px; border-radius: 50%; display: inline-block; border: 1px solid #fff; }
+.cal-week .vcard.done { opacity: .55; }
+.cal-week .vcard .badge { position: absolute; top: 6px; left: 6px; background: rgba(0,0,0,.55); border-radius: 999px; padding: 1px 7px; font-size: .68rem; }
+.cal-week .add { border: 2px dashed var(--line); border-radius: 12px; min-height: 64px; display: flex; align-items: center; justify-content: center; color: var(--accent); font-weight: 700; font-size: .85rem; background: none; cursor: pointer; font-family: inherit; }
+.cal-week .add:hover { border-color: var(--accent); background: #fff; }
+@media (max-width: 900px) { .cal-week { grid-template-columns: 1fr; } .cal-week .wd { min-height: 0; } .cal-week .vcard { aspect-ratio: auto; min-height: 90px; } }
 .cal-grid .day.out { opacity: .45; }
 .cal-grid .day.today { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
 .cal-grid .day[aria-pressed="true"] { background: #fff; border-color: var(--accent); }
-.cal-grid .day .dn { font-size: .78rem; font-weight: 700; }
+.cal-grid .day .dn { font-size: .95rem; font-weight: 800; font-family: var(--display); }
+.cal-grid .day.today .dn { background: var(--accent); color: #fff; border-radius: 999px; padding: 0 8px; align-self: flex-start; }
 .cal-grid .chip { font-size: .66rem; line-height: 1.2; border-radius: 6px; padding: 2px 4px; background: #fff; border-left: 3px solid var(--accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cal-grid .chip.done { opacity: .55; text-decoration: line-through; }
 .cal-list { display: flex; flex-direction: column; gap: 8px; }
@@ -812,16 +856,23 @@ kbd { font: 500 .8em var(--mono); border: 1px solid var(--line); border-bottom-w
     <div class="vp-head"><h1>Calendario de publicaciones</h1><p>Tus videos listos, con su texto y el día en que los vas a subir. Te aviso cuando toca publicar.</p></div>
     <div class="cal-wrap">
       <div class="vp-card cal-card">
-        <div class="cal-top"><button class="icon-btn" id="calPrev" aria-label="Mes anterior">◀</button><h3 id="calTitle"></h3><button class="icon-btn" id="calNext" aria-label="Mes siguiente">▶</button><button class="btn sm" id="calToday">Hoy</button></div>
+        <div class="cal-stats" id="calStats"></div>
+        <div class="cal-top"><div class="cal-viewseg" id="calViewSeg"><button data-v="semana" aria-pressed="true">Semana</button><button data-v="mes" aria-pressed="false">Mes</button></div><button class="icon-btn" id="calPrev" aria-label="Anterior">◀</button><h3 id="calTitle"></h3><button class="icon-btn" id="calNext" aria-label="Siguiente">▶</button><button class="btn sm" id="calToday">Hoy</button><button class="btn primary" id="calNew">＋ Nueva publicación</button></div>
         <div class="cal-grid" id="calGrid"></div>
+        <div class="cal-week" id="calWeek" hidden></div>
+        <p class="tip" style="margin:10px 0 0">💡 Toca un día para programar, o <b>arrastra un video desde tu computadora</b> hasta el día en que lo vas a publicar. Para cambiarlo de día, arrastra su miniatura a otro día.</p>
       </div>
-      <div class="vp-card cal-side">
-        <div class="btn-row" style="margin:0 0 10px"><button class="btn primary" id="calNew">＋ Nueva publicación</button><button class="btn sm" id="calNotif">🔔 Avisarme aquí</button></div>
-        <h3 id="calDayTitle" style="margin:0 0 8px;font:700 1.05rem var(--display)"></h3>
-        <div id="calDay" class="cal-list"></div>
-        <h3 style="margin:16px 0 8px;font:700 1rem var(--display)">Próximas</h3>
-        <div id="calNextList" class="cal-list"></div>
-        <p class="tip" style="margin:12px 0 0">Las redes no dejan que una app publique sola sin que ellas la aprueben. Por eso tu calendario te avisa y te deja todo listo. Para que <b>Instagram y Facebook publiquen solos</b>, usa el botón «Programar en Meta Business Suite» de cada publicación: es gratis y oficial.</p>
+      <div class="cal-below">
+        <div class="vp-card cal-side">
+          <h3 id="calDayTitle" style="margin:0 0 8px;font:700 1.1rem var(--display)"></h3>
+          <div id="calDay" class="cal-list"></div>
+        </div>
+        <div class="vp-card">
+          <div class="btn-row" style="margin:0 0 10px"><button class="btn sm" id="calNotif">🔔 Avisarme aquí</button></div>
+          <h3 style="margin:0 0 8px;font:700 1rem var(--display)">Próximas</h3>
+          <div id="calNextList" class="cal-list"></div>
+          <p class="tip" style="margin:12px 0 0">Las redes no dejan que una app publique sola sin que ellas la aprueben. Por eso tu calendario te avisa y te deja todo listo. Para que <b>Instagram y Facebook publiquen solos</b>, usa el botón «Programar en Meta Business Suite» de cada publicación: es gratis y oficial.</p>
+        </div>
       </div>
     </div>
   </section>
@@ -8336,31 +8387,109 @@ window.EDV_openClass = (() => {
   const cal = { month: new Date(new Date().getFullYear(), new Date().getMonth(), 1), sel: ymd(new Date()), editing: null, draftBlob: null, draftThumb: null, draftName: "", draftVert: false, draftDur: 0 };
   const thumbUrls = new Map();
   const thumbOf = (p) => { if (!p.thumb) return ""; if (!thumbUrls.has(p.id)) thumbUrls.set(p.id, URL.createObjectURL(p.thumb)); return thumbUrls.get(p.id); };
+  try { cal.view = localStorage.getItem("edigital-cal-vista") === "mes" ? "mes" : "semana"; } catch { cal.view = "semana"; }
+  const netCol = (p) => (CAL_NETS.find((n) => n[0] === (p.nets || [])[0]) || CAL_NETS[0])[2];
+  const startOfWeek = (d) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
+  // arrastrar: un video de la computadora a un día (nueva publicación) o una miniatura a otro día (cambiar de día)
+  function calDropTarget(el, k) {
+    el.addEventListener("dragover", (e) => { e.preventDefault(); el.classList.add("drop"); });
+    el.addEventListener("dragleave", () => el.classList.remove("drop"));
+    el.addEventListener("drop", async (e) => {
+      e.preventDefault(); el.classList.remove("drop");
+      const pid = e.dataTransfer.getData("text/edigital-post");
+      if (pid) {
+        const all = await calAll(), p = all.find((x) => x.id === pid); if (!p || p.date === k) return;
+        p.date = k; p.when = new Date(`${k}T${p.time || "19:00"}`).getTime(); p.notified = false;
+        await calTx("readwrite", (st) => st.put(p)); cal.sel = k; calRender();
+        notify(`🗓 «${p.title || "Tu video"}» ahora es el ${new Date(k + "T12:00").toLocaleDateString("es", { weekday: "long", day: "numeric", month: "long" })}.`);
+        return;
+      }
+      const f = [...(e.dataTransfer.files || [])].find((x) => /^video\//.test(x.type) || /\.(mp4|mov|webm|m4v)$/i.test(x.name));
+      if (!f) { notify("Arrastra un video (MP4, MOV o WebM)."); return; }
+      cal.sel = k; calOpen(false, null, k); calSetVideo(f);
+    });
+  }
+  const dragPost = (el, p) => { el.draggable = true; el.addEventListener("dragstart", (e) => { e.stopPropagation(); e.dataTransfer.setData("text/edigital-post", p.id); e.dataTransfer.effectAllowed = "move"; }); };
   async function calRender() {
-    const posts = await calAll(), m = cal.month, today = ymd(new Date());
-    const mt = m.toLocaleDateString("es", { month: "long", year: "numeric" }); $("calTitle").textContent = mt.charAt(0).toUpperCase() + mt.slice(1);
-    const g = $("calGrid"); g.textContent = "";
-    for (const d of ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"]) g.append(h("div", { class: "dow" }, d));
-    const start = new Date(m); start.setDate(1 - ((m.getDay() + 6) % 7));
-    for (let i = 0; i < 42; i++) {
-      const d = new Date(start); d.setDate(start.getDate() + i); const k = ymd(d);
-      const mine = posts.filter((p) => p.date === k);
-      g.append(h("button", { class: "day" + (d.getMonth() !== m.getMonth() ? " out" : "") + (k === today ? " today" : ""), "aria-pressed": String(k === cal.sel), onclick: () => { cal.sel = k; calRender(); } },
-        h("span", { class: "dn" }, String(d.getDate())),
-        ...mine.slice(0, 3).map((p) => h("span", { class: "chip" + (p.done ? " done" : ""), style: `border-left-color:${(CAL_NETS.find((n) => n[0] === (p.nets || [])[0]) || CAL_NETS[0])[2]}` }, `${p.time || ""} ${p.title || "Video"}`)),
-        mine.length > 3 ? h("span", { class: "chip" }, `+${mine.length - 3} más`) : null));
+    const posts = await calAll(), today = ymd(new Date());
+    const week = cal.view === "semana";
+    document.querySelectorAll("#calViewSeg button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === cal.view)));
+    $("calGrid").hidden = week; $("calWeek").hidden = !week;
+    // números que animan: este mes, esta semana y la meta
+    const now = new Date(), ws = startOfWeek(now), we = new Date(ws); we.setDate(ws.getDate() + 7);
+    const inWeek = posts.filter((p) => { const d = new Date(p.date + "T12:00"); return d >= ws && d < we; });
+    const mPre = ymd(now).slice(0, 7), inMonth = posts.filter((p) => p.date.slice(0, 7) === mPre);
+    const goal = 3, pend = posts.filter((p) => !p.done && p.when >= Date.now()).length;
+    const st = $("calStats"); st.textContent = "";
+    st.append(
+      h("div", { class: "cal-stat" }, h("b", {}, String(inWeek.length)), h("small", {}, inWeek.length === 1 ? "video esta semana" : "videos esta semana"),
+        h("div", { class: "cal-goal", title: `Meta: ${goal} por semana` }, ...Array.from({ length: goal }, (_, i) => h("i", { class: i < inWeek.length ? "on" : "" })))),
+      h("div", { class: "cal-stat" }, h("b", {}, String(inMonth.length)), h("small", {}, "programados este mes")),
+      h("div", { class: "cal-stat" }, h("b", {}, String(inMonth.filter((p) => p.done).length)), h("small", {}, "ya publicados este mes ✓")),
+      h("div", { class: "cal-stat" }, h("b", {}, String(pend)), h("small", {}, pend === 1 ? "listo por publicar" : "listos por publicar")));
+    if (!week) {
+      const m = cal.month, mt = m.toLocaleDateString("es", { month: "long", year: "numeric" }); $("calTitle").textContent = mt.charAt(0).toUpperCase() + mt.slice(1);
+      const g = $("calGrid"); g.textContent = "";
+      for (const d of ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"]) g.append(h("div", { class: "dow" }, d));
+      const start = new Date(m); start.setDate(1 - ((m.getDay() + 6) % 7));
+      for (let i = 0; i < 42; i++) {
+        const d = new Date(start); d.setDate(start.getDate() + i); const k = ymd(d);
+        const mine = posts.filter((p) => p.date === k);
+        const withThumb = mine.filter((p) => p.thumb), noThumb = mine.filter((p) => !p.thumb);
+        const cell = h("button", { class: "day" + (d.getMonth() !== m.getMonth() ? " out" : "") + (k === today ? " today" : "") + (k < today ? " past" : ""), "aria-pressed": String(k === cal.sel), onclick: () => { cal.sel = k; calRender(); setTimeout(() => $("calDayTitle").scrollIntoView({ behavior: "smooth", block: "nearest" }), 50); } },
+          h("span", { class: "dn" }, String(d.getDate())),
+          h("span", { class: "plus", title: "Programar este día", onclick: (e) => { e.stopPropagation(); cal.sel = k; calOpen(false, null, k); } }, "＋"),
+          withThumb.length ? h("span", { class: "vthumbs" }, ...withThumb.slice(0, 4).map((p) => { const t = h("i", { class: (p.vertical ? "" : "h") + (p.done ? " done" : ""), title: `${p.time} · ${p.title || "Video"}`, style: `background-image:url("${thumbOf(p)}");--nc:${netCol(p)}` }); dragPost(t, p); return t; })) : null,
+          ...noThumb.slice(0, withThumb.length ? 1 : 3).map((p) => { const c = h("span", { class: "chip" + (p.done ? " done" : ""), style: `border-left-color:${netCol(p)}` }, `${p.time || ""} ${p.title || "Video"}`); dragPost(c, p); return c; }),
+          mine.length > 4 ? h("span", { class: "chip" }, `+${mine.length - 4} más`) : null);
+        calDropTarget(cell, k); g.append(cell);
+      }
+    } else {
+      const ws2 = startOfWeek(new Date(cal.sel + "T12:00")), we2 = new Date(ws2); we2.setDate(ws2.getDate() + 6);
+      const f = (d, o) => d.toLocaleDateString("es", o);
+      $("calTitle").textContent = `${f(ws2, { day: "numeric", month: "short" })} – ${f(we2, { day: "numeric", month: "short", year: "numeric" })}`;
+      const wk = $("calWeek"); wk.textContent = "";
+      for (let i = 0; i < 7; i++) {
+        const d = new Date(ws2); d.setDate(ws2.getDate() + i); const k = ymd(d), mine = posts.filter((p) => p.date === k);
+        const col = h("div", { class: "wd" + (k === today ? " today" : ""), onclick: () => { cal.sel = k; calRender(); } },
+          h("div", { class: "wh" }, h("b", {}, String(d.getDate())), h("small", {}, f(d, { weekday: "short" }))),
+          ...mine.map((p) => { const c = h("button", { class: "vcard" + (p.vertical || !p.thumb ? "" : " h") + (p.done ? " done" : ""), style: p.thumb ? `background-image:url("${thumbOf(p)}")` : "background:linear-gradient(160deg,#C9437E,#7A2C55)", onclick: (e) => { e.stopPropagation(); cal.sel = k; calRender(); setTimeout(() => $("calDayTitle").scrollIntoView({ behavior: "smooth", block: "nearest" }), 50); } },
+            h("span", { class: "badge" }, (p.done ? "✓ " : "") + (p.time || "")), h("b", {}, p.title || "Video"),
+            h("small", {}, ...(p.nets || []).map((n) => h("span", { class: "nd", style: `background:${(CAL_NETS.find((x) => x[0] === n) || [0, 0, "#999"])[2]}` })))); dragPost(c, p); return c; }),
+          k >= today ? h("button", { class: "add", onclick: (e) => { e.stopPropagation(); cal.sel = k; calOpen(false, null, k); } }, "＋ Video") : null);
+        calDropTarget(col, k); wk.append(col);
+      }
     }
     const sd = new Date(cal.sel + "T12:00");
     $("calDayTitle").textContent = sd.toLocaleDateString("es", { weekday: "long", day: "numeric", month: "long" });
     const day = $("calDay"); day.textContent = "";
     const dayPosts = posts.filter((p) => p.date === cal.sel);
-    if (!dayPosts.length) day.append(h("p", { class: "tip", style: "margin:0" }, "Nada para este día. Toca «＋ Nueva publicación» o, en el editor, «🗓 Programar en mi calendario» después de crear tu video."));
+    if (!dayPosts.length) day.append(h("p", { class: "tip", style: "margin:0" }, "Nada para este día todavía. ", h("button", { class: "btn sm primary", onclick: () => calOpen(false, null, cal.sel) }, "＋ Programar un video aquí")));
     for (const p of dayPosts) day.append(calCard(p));
     const nx = $("calNextList"); nx.textContent = "";
     const up = posts.filter((p) => !p.done && p.when >= Date.now() - 864e5).slice(0, 5);
     if (!up.length) nx.append(h("p", { class: "tip", style: "margin:0" }, "No tienes publicaciones pendientes."));
     for (const p of up) nx.append(h("button", { class: "btn sm", style: "justify-content:flex-start;text-align:left", onclick: () => { cal.sel = p.date; const d = new Date(p.date + "T12:00"); cal.month = new Date(d.getFullYear(), d.getMonth(), 1); calRender(); } },
       `${new Date(p.date + "T12:00").toLocaleDateString("es", { weekday: "short", day: "numeric", month: "short" })} · ${p.time} · ${p.title || "Video"}`));
+  }
+  document.querySelectorAll("#calViewSeg button").forEach((b) => b.addEventListener("click", () => { cal.view = b.dataset.v; try { localStorage.setItem("edigital-cal-vista", cal.view); } catch {} calRender(); }));
+  // miniatura y forma (vertical u horizontal) de un video elegido de la computadora
+  function videoThumb(file) {
+    return new Promise((res) => {
+      const v = document.createElement("video"), url = URL.createObjectURL(file); let done = false;
+      const fin = (r) => { if (done) return; done = true; URL.revokeObjectURL(url); res(r); };
+      v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = url;
+      v.onloadedmetadata = () => { try { v.currentTime = Math.min(1, (v.duration || 2) / 3); } catch { fin(null); } };
+      v.onseeked = () => { try { const W = 180, H = Math.round(W * v.videoHeight / v.videoWidth) || 320, c = document.createElement("canvas"); c.width = W; c.height = H; c.getContext("2d").drawImage(v, 0, 0, W, H); c.toBlob((b) => fin({ thumb: b, vertical: v.videoHeight > v.videoWidth, dur: v.duration || 0 }), "image/jpeg", 0.8); } catch { fin(null); } };
+      v.onerror = () => fin(null); setTimeout(() => fin(null), 8000);
+    });
+  }
+  async function calSetVideo(f) {
+    cal.draftBlob = f; cal.draftName = f.name; cal.draftThumb = null;
+    if (!$("cfTitle").value.trim()) $("cfTitle").value = f.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").slice(0, 80);
+    $("cfVideoTxt").textContent = `✓ ${f.name} (${Math.round(f.size / 1048576)} MB)`;
+    const t = await videoThumb(f);
+    if (t && cal.draftBlob === f) { cal.draftThumb = t.thumb; cal.draftVert = t.vertical; cal.draftDur = t.dur; }
   }
   const pad = (n) => String(n).padStart(2, "0");
   function gcalLink(p) {
@@ -8398,11 +8527,11 @@ window.EDV_openClass = (() => {
     share.hidden = true;
     return card;
   }
-  function calOpen(fromEditor, post) {
+  function calOpen(fromEditor, post, dateK) {
     cal.editing = post || null;
     const tomorrow = new Date(Date.now() + 864e5);
     $("cfTitle").value = post ? post.title : fromEditor ? (proj.name || "") : "";
-    $("cfDate").value = post ? post.date : (cal.sel && cal.sel >= ymd(new Date()) ? cal.sel : ymd(tomorrow));
+    $("cfDate").value = post ? post.date : dateK || (cal.sel && cal.sel >= ymd(new Date()) ? cal.sel : ymd(tomorrow));
     $("cfTime").value = post ? post.time : "19:00";
     const I = ed.iaIdeas;
     $("cfText").value = post ? post.text || "" : fromEditor && I && I.caption ? I.caption + (I.hashtags && I.hashtags.length ? "\n\n" + I.hashtags.join(" ") : "") : "";
@@ -8416,7 +8545,7 @@ window.EDV_openClass = (() => {
     if (fromEditor && !post && ed.exportBlob && !cal.draftThumb) { try { const t = document.createElement("canvas"); t.width = 160; t.height = Math.round(160 * ed.H / ed.W); t.getContext("2d").drawImage($("edCanvas"), 0, 0, t.width, t.height); t.toBlob((b) => { cal.draftThumb = b; }, "image/jpeg", 0.8); } catch {} }
     $("calDlg").showModal();
   }
-  $("cfVideo").onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; cal.draftBlob = f; cal.draftName = f.name; cal.draftThumb = null; $("cfVideoTxt").textContent = `✓ ${f.name} (${Math.round(f.size / 1048576)} MB)`; };
+  $("cfVideo").onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; calSetVideo(f); };
   $("calDlgClose").onclick = () => $("calDlg").close();
   $("cfSave").onclick = async () => {
     const date = $("cfDate").value, time = $("cfTime").value || "19:00";
@@ -8432,10 +8561,15 @@ window.EDV_openClass = (() => {
     notify(`🗓 Guardado para el ${d.toLocaleDateString("es", { weekday: "long", day: "numeric", month: "long" })} a las ${time}. Te aviso ese día.`);
     if (curView === "calendario") calRender();
   };
-  $("calPrev").onclick = () => { cal.month = new Date(cal.month.getFullYear(), cal.month.getMonth() - 1, 1); calRender(); };
-  $("calNext").onclick = () => { cal.month = new Date(cal.month.getFullYear(), cal.month.getMonth() + 1, 1); calRender(); };
+  const calStep = (n) => {
+    if (cal.view === "semana") { const d = new Date(cal.sel + "T12:00"); d.setDate(d.getDate() + 7 * n); cal.sel = ymd(d); cal.month = new Date(d.getFullYear(), d.getMonth(), 1); }
+    else cal.month = new Date(cal.month.getFullYear(), cal.month.getMonth() + n, 1);
+    calRender();
+  };
+  $("calPrev").onclick = () => calStep(-1);
+  $("calNext").onclick = () => calStep(1);
   $("calToday").onclick = () => { const n = new Date(); cal.month = new Date(n.getFullYear(), n.getMonth(), 1); cal.sel = ymd(n); calRender(); };
-  $("calNew").onclick = () => calOpen(false, null);
+  $("calNew").onclick = () => calOpen(false, null, cal.sel >= ymd(new Date()) ? cal.sel : null);
   $("expCal").onclick = () => calOpen(true, null);
   $("calNotif").onclick = async () => {
     if (!("Notification" in window)) { notify("Este navegador no permite avisos. Usa «📅 Google Calendar» en cada publicación para que te avise el teléfono."); return; }
