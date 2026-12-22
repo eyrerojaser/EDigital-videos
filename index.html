@@ -496,6 +496,8 @@ body.phone-cam > *:not(#pc):not(script):not(dialog) { display: none !important; 
 .cal-form { display: flex; flex-direction: column; gap: 10px; }
 .cal-form label { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; font-weight: 600; }
 .cal-form input[type=text], .cal-form input[type=date], .cal-form input[type=time], .cal-form textarea { padding: 7px 9px; border-radius: 8px; border: 1px solid var(--line); background: var(--soft); font: inherit; font-weight: 400; color: inherit; }
+.add-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; position: sticky; top: 0; z-index: 3; background: var(--panel); padding: 4px 0 6px; }
+.add-bar .btn { white-space: nowrap; }
 .ia-res { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
 .ia-card { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; background: var(--soft); font-size: .86rem; }
 .ia-card h4 { margin: 0 0 4px; font-size: .78rem; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); display: flex; justify-content: space-between; align-items: center; gap: 6px; }
@@ -1341,9 +1343,15 @@ kbd { font: 500 .8em var(--mono); border: 1px solid var(--line); border-bottom-w
       </div>
 
       <div class="tabpane" data-pane="text" hidden>
-        <p class="tip">Agrega títulos y notas. Arrástralos sobre el video para moverlos.</p>
-        <button class="btn sm" id="textAdd">＋ Agregar texto aquí</button>
-        <button class="btn sm" id="textAddBehind" style="margin-top:6px" title="Para cuando sales en cámara: las letras quedan detrás de tu cuerpo, como un letrero a tu espalda">🧍 Letras grandes detrás de mí</button>
+        <div class="add-bar"><button class="btn sm" id="textAdd">＋ Texto aquí</button>
+        <button class="btn sm" id="textAddBehind" style="margin-top:6px" title="Para cuando sales en cámara: las letras quedan detrás de tu cuerpo, como un letrero a tu espalda">🧍 Letras detrás de mí</button></div>
+        <details class="sec" data-sec="multi"><summary>✍️ Varias frases de una vez</summary>
+          <p class="tip" style="margin:0 0 6px">Escribe una frase por línea. Se ponen una detrás de otra desde el cursor rojo, todas con el mismo estilo.</p>
+          <textarea id="multiTxt" rows="4" placeholder="ORGANÍZATE&#10;TU SEMANA&#10;EN 5 MINUTOS"></textarea>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px"><label class="range-row" style="flex:1;min-width:150px">Cada una dura <input type="range" id="multiDur" min="1" max="6" step="0.5" value="2"><output id="multiDurOut">2 s</output></label>
+          <label class="check"><input type="checkbox" id="multiBehind"> 🧍 Detrás de mí</label></div>
+          <div class="btn-row" style="margin-top:6px"><button class="btn sm" id="multiAdd">＋ Poner las frases</button></div>
+        </details>
         <div class="list" id="textList" data-empty="Aún no hay textos."></div>
       </div>
 
@@ -6622,8 +6630,46 @@ window.EDV_openClass = (() => {
     ed[kind].push(it); ed.dirty = true;
     checkpoint(); // agregar es un paso aparte de lo que escribas después
     selectItem(kind, it.id);
+    showCard(kind);
+  }
+  // muestra la tarjeta recién abierta sin tener que bajar, y deja el texto listo para escribir encima
+  function showCard(kind) {
+    requestAnimationFrame(() => { const on = document.querySelector(`#${kind === "texts" ? "textList" : kind === "images" ? "photoList" : kind === "zooms" ? "zoomList" : kind === "marks" ? "markList" : "reelList"} .item.on`); if (on) { on.scrollIntoView({ block: "nearest", behavior: "smooth" }); const ta = on.querySelector("textarea"); if (ta && kind === "texts") { ta.focus(); ta.select(); } } });
   }
   const styleNow = () => STYLES.find((x) => x.id === ed.style);
+  // Frases seguidas: la nueva empieza donde termina la anterior y copia su estilo (no hay que volver a elegir nada)
+  const STYLE_KEYS = ["x", "y", "size", "color", "box", "behind", "font", "anim", "rot"];
+  function textAfter(prev, text, dur) {
+    const clip = clipById(prev.clipId); if (!clip) return null;
+    const start = Math.min(prev.end, Math.max(0, clip.duration - 0.5)), end = Math.min(clip.duration, start + dur);
+    if (end - start < 0.3) return null;
+    const it = { id: nid(), clipId: prev.clipId, start, end, text };
+    for (const k of STYLE_KEYS) if (prev[k] !== undefined) it[k] = prev[k];
+    ed.texts.push(it); return it;
+  }
+  async function nextPhrase(prev) {
+    checkpoint();
+    const it = textAfter(prev, prev.behind ? "OTRA FRASE" : "Escribe tu texto", Math.max(1, prev.end - prev.start));
+    if (!it) { notify("Ya no queda video después de esta frase."); return; }
+    ed.dirty = true; checkpoint(); selectItem("texts", it.id);
+    await seekOut(toOut(clipById(it.clipId), it.start) ?? ed.t); showCard("texts");
+  }
+  $("multiDur").oninput = (e) => { $("multiDurOut").textContent = e.target.value + " s"; };
+  $("multiAdd").onclick = () => {
+    const lines = $("multiTxt").value.split("\n").map((x) => x.trim()).filter(Boolean);
+    if (!lines.length) { notify("Escribe al menos una frase, una por línea."); return; }
+    const H0 = here(); if (!H0) { notify("Primero agrega un video."); return; }
+    const dur = +$("multiDur").value, behindOn = $("multiBehind").checked, S = styleNow();
+    checkpoint();
+    const first = { id: nid(), clipId: H0.clip.id, start: H0.ct, end: Math.min(H0.clip.duration, H0.ct + dur), text: lines[0],
+      x: 0.5, y: behindOn ? 0.4 : 0.18, size: behindOn ? 24 : 7, color: S ? S.color : "#FFFFFF", box: behindOn ? false : !S || S.id !== "minimal", behind: behindOn, font: behindOn ? "bebas" : S ? S.font : undefined, anim: "pop" };
+    if (!first.font) delete first.font;
+    ed.texts.push(first); let prev = first, n = 1;
+    for (const t of lines.slice(1)) { const it = textAfter(prev, t, dur); if (!it) break; prev = it; n++; }
+    if (behindOn) ensureBehind();
+    ed.dirty = true; checkpoint(); ed.sel = null; renderAll(); drawEditor();
+    notify(n < lines.length ? `Puse ${n} de ${lines.length} frases: ya no quedaba video para las demás.` : `✍️ Puse ${n} frases seguidas. Dale ▶ para verlas; toca una para cambiarla.`);
+  };
   $("textAdd").onclick = () => addItem("texts", () => { const S = styleNow(); return { text: "Escribe tu texto", x: 0.5, y: 0.18, size: 7, color: S ? S.color : "#FFFFFF", box: !S || S.id !== "minimal", ...(S ? { font: S.font } : {}) }; });
   $("textAddBehind").onclick = () => { addItem("texts", () => ({ text: "ORGANÍZATE", x: 0.5, y: 0.4, size: 24, color: "#FFFFFF", box: false, behind: true, font: "bebas", anim: "up" }), 4); ensureBehind(); };
   $("zoomAdd").onclick = () => addItem("zooms", () => ({ x: 0.5, y: 0.5, scale: 1.8 }));
@@ -6664,14 +6710,15 @@ window.EDV_openClass = (() => {
     for (const it of ed.texts) {
       if (!clipById(it.clipId)) continue;
       const ta = h("textarea", { rows: 2, "aria-label": "Texto", value: it.text });
-      ta.addEventListener("input", () => { it.text = ta.value; ed.dirty = true; drawEditor(); });
+      ta.addEventListener("input", () => { it.text = ta.value; ed.dirty = true; drawEditor(); const g = ta.closest(".item") && ta.closest(".item").querySelector(".grow"); if (g) g.textContent = (it.text.split("\n")[0] || "Texto").slice(0, 30); });
       const sw = h("div", { class: "swatches", role: "group", "aria-label": "Color" },
         ...COLORS.map(([col, name]) => h("button", { style: `background:${col}`, "aria-label": name, title: name, "aria-pressed": String(it.color === col),
           onclick: () => { it.color = col; ed.dirty = true; renderAll(); drawEditor(); } })));
       const box = h("label", { class: "check" }, h("input", { type: "checkbox", checked: it.box, onchange: (e) => { it.box = e.target.checked; ed.dirty = true; drawEditor(); } }), " Fondo detrás del texto");
       const behindChk = h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!it.behind, onchange: (e) => { checkpoint(); it.behind = e.target.checked; if (it.behind) { it.box = false; if (it.size < 14) it.size = 24; ensureBehind(); } ed.dirty = true; checkpoint(); renderAll(); drawEditor(); } }), " 🧍 Detrás de mí (cuando sales en cámara)");
       list.append(itemCard("texts", it, (it.text.split("\n")[0] || "Texto").slice(0, 30),
-        [ta, fontPick(it), rangeRow("Tamaño", 3, it.behind ? 45 : 16, 0.5, it.size, "", (v) => (it.size = v)), sw, behindChk, ...(it.behind ? [] : [box]), rotRow(it), animRow(it)]));
+        [ta, fontPick(it), rangeRow("Tamaño", 3, it.behind ? 45 : 16, 0.5, it.size, "", (v) => (it.size = v)), sw, behindChk, ...(it.behind ? [] : [box]), rotRow(it), animRow(it),
+         h("button", { class: "btn sm", title: "Una frase nueva justo después de esta, con el mismo estilo", onclick: (e) => { e.stopPropagation(); nextPhrase(it); } }, "＋ Otra frase después")]));
     }
   }
   // ✨ Zoom automático: se mira el video cuadro por cuadro (en chiquito) y donde algo cambia
