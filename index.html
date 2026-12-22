@@ -1231,7 +1231,8 @@ kbd { font: 500 .8em var(--mono); border: 1px solid var(--line); border-bottom-w
             <input type="text" id="mfCap" maxlength="90" placeholder="Texto del marco (opcional)" aria-label="Texto del marco" style="margin-top:6px">
             <input type="text" id="mfUser" maxlength="30" placeholder="@tuusuario" aria-label="Tu usuario" hidden>
             <label class="range-row" style="margin-top:6px">Tamaño <input type="range" id="mfSize" min="60" max="100" step="1" value="88"><output id="mfSizeOut">88%</output></label>
-            <div style="display:flex;gap:8px;align-items:center;margin-top:6px"><label class="range-row" style="flex:1;min-width:0">Girar <input type="range" id="mfRot" min="-15" max="15" step="1" value="0" style="min-width:0;flex:1 1 60px;width:auto"><output id="mfRotOut">0°</output></label><button class="icon-btn" id="mfStraight" title="Dejarlo derecho" style="white-space:nowrap">↺ Enderezar</button></div>
+            <div style="display:flex;gap:8px;align-items:center;margin-top:6px"><label class="range-row" style="flex:1;min-width:0">Girar <input type="range" id="mfRot" min="-15" max="15" step="1" value="0" style="min-width:0;flex:1 1 60px;width:auto"><output id="mfRotOut">0°</output></label><button class="btn sm" id="mfStraight" title="Dejarlo derecho (0°)" style="white-space:nowrap">📐 Derecho</button></div>
+            <p class="tip" style="margin:2px 0 0">Derecho es con la bolita en el <b>centro</b> (0°). Hacia los lados se inclina más.</p>
           </div>
         </details>
         <div id="vfBox" class="vf-box" hidden>
@@ -7300,7 +7301,7 @@ window.EDV_openClass = (() => {
     const D = { x: (W - w) / 2, y: (H - boxH) / 2 + e.top * w, w, h };
     return { src: ok ? src : null, iw, ih, D, S: { x: 0, y: 0, w: iw, h: ih }, rot: mfRot(MF) * Math.PI / 180 };
   }
-  const mfRot = (MF) => (MF.rot != null ? MF.rot : MF.kind === "polaroid" ? -2 : 0);
+  const mfRot = (MF) => (MF.rot != null ? MF.rot : 0); // derecho por defecto; tú decides si lo inclinas
   // ---------- 📍 Para dónde es / 🎨 Estilos de un toque ----------
   const STYLES = [
     { id: "rosa", name: "Elegante rosa", hint: "Femenino y fino", sw: "linear-gradient(120deg,#FBE3EC,#E9A9C3)", ink: "#7A2E52", fnt: "playfair",
@@ -7368,14 +7369,14 @@ window.EDV_openClass = (() => {
     $("mfUser").hidden = !(MF.kind === "post" || MF.kind === "story");
     if (document.activeElement !== $("mfUser")) $("mfUser").value = MF.user ?? ((ed.outro && ed.outro.handle) || "");
     $("mfSize").value = MF.size || 88; $("mfSizeOut").textContent = (MF.size || 88) + "%";
-    $("mfRot").value = mfRot(MF); $("mfRotOut").textContent = mfRot(MF) + "°";
+    $("mfRot").value = mfRot(MF); $("mfRotOut").textContent = mfRot(MF) ? mfRot(MF) + "°" : "derecho";
     const vb = $("vfBox"); if (vb && MF.kind !== "none") vb.hidden = true;
   }
   $("mfCap").addEventListener("input", (e) => { ed.mframe.cap = e.target.value; ed.dirty = true; drawEditor(); });
   $("mfUser").addEventListener("input", (e) => { ed.mframe.user = e.target.value; ed.dirty = true; drawEditor(); });
   $("mfSize").addEventListener("input", (e) => { ed.mframe.size = +e.target.value; $("mfSizeOut").textContent = e.target.value + "%"; ed.dirty = true; drawEditor(); });
   for (const id of ["mfCap", "mfUser", "mfRot"]) $(id).addEventListener("change", () => checkpoint());
-  $("mfRot").addEventListener("input", (e) => { let v = +e.target.value; if (Math.abs(v) < 1) v = 0; ed.mframe.rot = v; $("mfRotOut").textContent = v + "°"; ed.dirty = true; drawEditor(); });
+  $("mfRot").addEventListener("input", (e) => { let v = +e.target.value; if (Math.abs(v) < 1) v = 0; ed.mframe.rot = v; $("mfRotOut").textContent = v ? v + "°" : "derecho"; ed.dirty = true; drawEditor(); });
   $("mfStraight").onclick = () => { checkpoint(); ed.mframe.rot = 0; ed.dirty = true; checkpoint(); renderMainFrame(); drawEditor(); };
   function drawStoryUi(c, it, r, progress) {
     const w = r.w, u = w * 0.045;
