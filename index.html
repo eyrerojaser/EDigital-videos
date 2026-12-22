@@ -1635,7 +1635,7 @@ kbd { font: 500 .8em var(--mono); border: 1px solid var(--line); border-bottom-w
           <div class="seg" id="fdStyle" style="margin-bottom:6px"><button data-v="gingham" aria-pressed="true">Cuadritos</button><button data-v="solid">Lisa</button><button data-v="dots">Puntitos</button></div>
           <div class="swatches" id="fdColor"><button data-v="#C05A6B" style="background:#C05A6B" aria-label="Rosa viejo" aria-pressed="true"></button><button data-v="#C9437E" style="background:#C9437E" aria-label="Fucsia"></button><button data-v="#6FA8DC" style="background:#6FA8DC" aria-label="Celeste"></button><button data-v="#7FB77E" style="background:#7FB77E" aria-label="Verde"></button><button data-v="#C9A27A" style="background:#C9A27A" aria-label="Kraft"></button><button data-v="#2B2326" style="background:#2B2326" aria-label="Negro"></button></div>
           <input type="text" id="fdLabel" maxlength="24" placeholder="Mis ideas" aria-label="Nombre de la carpeta" style="margin-top:6px">
-          <div class="btn-row" style="margin:6px 0 0;align-items:center"><label class="btn sm" for="fdFiles" style="cursor:pointer">🖼 Elegir fotos o capturas</label><input type="file" id="fdFiles" accept="image/png,image/jpeg,image/webp" multiple hidden><small id="fdCount" style="color:var(--muted)">Elige de 3 a 10.</small></div>
+          <div class="btn-row" style="margin:6px 0 0;align-items:center"><label class="btn sm" for="fdFiles" style="cursor:pointer">🖼 Elegir fotos o capturas</label><input type="file" id="fdFiles" accept="image/png,image/jpeg,image/webp" multiple hidden><small id="fdCount" style="color:var(--muted)">Elige de 3 a 10 (puedes ir sumando).</small><button class="icon-btn" id="fdClear" hidden>✕ Empezar de nuevo</button></div>
           <label class="range-row" style="margin-top:6px">Duración <input type="range" id="fdDur" min="4" max="12" step="1" value="6"><output id="fdDurOut">6 s</output></label>
           <div class="btn-row" style="margin-top:6px"><button class="btn sm primary" id="fdAdd" disabled>＋ Poner la carpeta aquí</button></div>
         </details>
@@ -5267,6 +5267,7 @@ window.EDV_openClass = (() => {
       for (const t of behindTs) drawText(c, t, W, H, 1, animOf(t, ct, editing(t)));
     }, clip, ct);
     // Fotos, capturas y videos pequeños (encima del video, no se mueven con el zoom)
+    for (const it of ed.images) if (it.link) { const L = ed.images.find((x) => x.id === it.link); if (L) { it.x = L.x; it.y = L.y; it.w = L.w; it.start = L.start; it.end = L.end; it.clickA = L.clickA; it.clickB = L.clickB; } }
     for (const it of ed.images) {
       if (it.behind) continue; // ya se dibujaron detrás de ti
       if (it.clipId !== clip.id || ct < it.start - 0.04 || ct > it.end) continue;
@@ -5353,6 +5354,8 @@ window.EDV_openClass = (() => {
     else if (an === "up") { dy = (1 - ease(kin)) * 0.18 + (1 - ease(kout)) * 0.18; }
     else if (an === "pulse") { s = 1 + 0.07 * Math.sin(lt * 6); }
     else if (an === "burst") { // sale volando en curva de la carpeta, flota suelta y al final regresa adentro
+      const F = it.burstOf ? ed.images.find((x) => x.id === it.burstOf) : null;
+      if (F) { const fh = F.w * (ed.W / ed.H) * 0.94; it.ox = F.x; it.oy = F.y + fh * 0.12; } // entra al bolsillo de la carpeta, donde esté
       const sd = it.seed ?? 0.5, kout2 = clamp(lt / 0.85, 0, 1), kback = clamp((it.end - ct) / 0.6, 0, 1);
       const go = kout2 < 1 ? backOut(kout2) : 1, back = ease(kback), pr = go * back;
       const fly = Math.min(kout2, kback); // 0 dentro de la carpeta, 1 ya suelta
@@ -5655,7 +5658,7 @@ window.EDV_openClass = (() => {
         edDrag = { it: sel, kind: "images", resize: true, x0: sr.x, y0: sr.y, ar: sr.h / sr.w };
       } else {
         const hit = [...ed.images].reverse().find((t) => {
-          if (t.clipId !== clip.id) return false;
+          if (t.clipId !== clip.id || t.link) return false; // el bolsillo de la carpeta se mueve con la carpeta
           if (!(ct >= t.start && ct <= t.end) && !(ed.sel && ed.sel.id === t.id)) return false;
           const r = photoRect(t, ed.W, ed.H);
           return r && p.px >= r.x && p.px <= r.x + r.w && p.py >= r.y && p.py <= r.y + r.h;
@@ -5862,7 +5865,7 @@ window.EDV_openClass = (() => {
       if (a != null && b != null && b > a) bars.push({ c, it, k, a, b });
     };
     // Siempre se ven las fotos, textos, flechas y zooms (como las pistas de CapCut); los subtítulos y los Reels, en su pestaña
-    for (const k of ["images", "texts", "marks", "zooms"]) for (const it of ed[k]) { const c = clipById(it.clipId); if (c) mark(c, it, k); }
+    for (const k of ["images", "texts", "marks", "zooms"]) for (const it of ed[k]) { if (it.link) continue; const c = clipById(it.clipId); if (c) mark(c, it, k); }
     if (kind === "reels") for (const it of ed.reels) { const c = clipById(it.clipId); if (c) mark(c, it, "reels"); }
     if (ed.tab === "subs") for (const c of ed.clips) for (const cap of c.captions) mark(c, cap, "caps");
     // Si dos cosas se enciman en el tiempo, van en filas distintas para poder tomar cada una
@@ -6236,7 +6239,7 @@ window.EDV_openClass = (() => {
   function deleteSelItem() {
     const S = ed.sel; if (!S || !ed[S.kind]) return false;
     const it = ed[S.kind].find((x) => x.id === S.id); if (!it) return false;
-    checkpoint(); ed[S.kind] = ed[S.kind].filter((x) => x !== it); ed.sel = null; ed.dirty = true; checkpoint(); renderAll(); drawEditor();
+    checkpoint(); ed[S.kind] = ed[S.kind].filter((x) => x !== it && !(S.kind === "images" && (x.link === it.id))); ed.sel = null; ed.dirty = true; checkpoint(); renderAll(); drawEditor();
     notify(`🗑 Quitado: ${(it.label || it.text || "el elemento").toString().split("\n")[0].slice(0, 30)}. Si te equivocaste, toca ↶.`);
     return true;
   }
@@ -7059,7 +7062,7 @@ window.EDV_openClass = (() => {
     const on = ed.sel && ed.sel.id === it.id;
     const head = h("div", { class: "item-head" }, goBtn(clip, it.start), h("span", { class: "grow" }, title),
       h("span", { class: "item-when" }, (() => { const o = toOut(clip, it.start); return o == null ? "" : `${Math.floor(o / 60)}:${String(Math.floor(o % 60)).padStart(2, "0")}` + " · " + Math.max(0.1, it.end - it.start).toFixed(1).replace(/\.0$/, "") + " s"; })()),
-      delBtn(() => { ed[kind] = ed[kind].filter((x) => x !== it); if (on) ed.sel = null; ed.dirty = true; renderAll(); drawEditor(); }));
+      delBtn(() => { ed[kind] = ed[kind].filter((x) => x !== it && x.link !== it.id); if (on) ed.sel = null; ed.dirty = true; renderAll(); drawEditor(); }));
     if (!on) {
       const card = h("div", { class: "item mini", title: "Toca para editarlo" }, head);
       card.addEventListener("click", (e) => { if (!e.target.closest("button")) selectItem(kind, it.id); });
@@ -7466,8 +7469,11 @@ window.EDV_openClass = (() => {
   document.querySelectorAll("#fdStyle button").forEach((b) => b.addEventListener("click", () => { fd.style = b.dataset.v; document.querySelectorAll("#fdStyle button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); }));
   document.querySelectorAll("#fdColor button").forEach((b) => b.addEventListener("click", () => { fd.color = b.dataset.v; document.querySelectorAll("#fdColor button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); }));
   $("fdDur").addEventListener("input", () => { $("fdDurOut").textContent = $("fdDur").value + " s"; });
-  $("fdFiles").onchange = (e) => { fd.files = [...e.target.files].filter((f) => /^image\//.test(f.type)).slice(0, 12); e.target.value = ""; $("fdCount").textContent = fd.files.length ? `✓ ${fd.files.length} imagen${fd.files.length === 1 ? "" : "es"}` : "Elige de 3 a 10."; $("fdAdd").disabled = !fd.files.length; };
-  async function folderBlob(style, col, label) {
+  // se van sumando: puedes elegir varias a la vez (Ctrl + clic) o ir agregando de una en una
+  const fdCountTxt = () => { $("fdCount").textContent = fd.files.length ? `✓ ${fd.files.length} ${fd.files.length === 1 ? "imagen" : "imágenes"} · toca otra vez para sumar más` : "Elige de 3 a 10 (puedes ir sumando)."; $("fdAdd").disabled = !fd.files.length; $("fdClear").hidden = !fd.files.length; };
+  $("fdFiles").onchange = (e) => { fd.files.push(...[...e.target.files].filter((f) => /^image\//.test(f.type))); fd.files = fd.files.slice(0, 12); e.target.value = ""; fdCountTxt(); };
+  $("fdClear").onclick = () => { fd.files = []; fdCountTxt(); };
+  async function folderBlob(style, col, label, frontOnly) {
     const W = 640, H = label ? 600 : 500, cv = document.createElement("canvas"); cv.width = W; cv.height = H; const c = cv.getContext("2d");
     const x0 = 40, y0 = 30, fw = 560, fh = 420, tabW = 210, tabH = 46, r = 26;
     const shape = (top) => { const p = new Path2D(); p.moveTo(x0 + r, y0 + top); p.lineTo(x0 + tabW - 20, y0 + top); p.quadraticCurveTo(x0 + tabW, y0 + top, x0 + tabW + 18, y0 + top + tabH); p.lineTo(x0 + fw - r, y0 + top + tabH); p.quadraticCurveTo(x0 + fw, y0 + top + tabH, x0 + fw, y0 + top + tabH + r); p.lineTo(x0 + fw, y0 + fh - r); p.quadraticCurveTo(x0 + fw, y0 + fh, x0 + fw - r, y0 + fh); p.lineTo(x0 + r, y0 + fh); p.quadraticCurveTo(x0, y0 + fh, x0, y0 + fh - r); p.lineTo(x0, y0 + top + r); p.quadraticCurveTo(x0, y0 + top, x0 + r, y0 + top); return p; };
@@ -7483,9 +7489,9 @@ window.EDV_openClass = (() => {
       c.restore();
     };
     c.shadowColor = "rgba(0,0,0,.22)"; c.shadowBlur = 24; c.shadowOffsetY = 10;
-    const back = shape(0); c.fillStyle = "#fff"; c.fill(back); c.shadowColor = "transparent"; fill(back, true);
+    const back = shape(0); if (!frontOnly) { c.fillStyle = "#fff"; c.fill(back); } c.shadowColor = "transparent"; if (!frontOnly) fill(back, true);
     // papelitos asomándose
-    c.fillStyle = "#fff"; c.save(); c.shadowColor = "rgba(0,0,0,.12)"; c.shadowBlur = 8; roundRect(c, x0 + 50, y0 + 70, fw - 100, 140, 10); c.fill(); c.fillStyle = "#F4EFEA"; roundRect(c, x0 + 80, y0 + 56, fw - 160, 120, 10); c.fill(); c.restore();
+    if (!frontOnly) { c.fillStyle = "#fff"; c.save(); c.shadowColor = "rgba(0,0,0,.12)"; c.shadowBlur = 8; roundRect(c, x0 + 50, y0 + 70, fw - 100, 140, 10); c.fill(); c.fillStyle = "#F4EFEA"; roundRect(c, x0 + 80, y0 + 56, fw - 160, 120, 10); c.fill(); c.restore(); }
     const front = new Path2D(); front.roundRect(x0, y0 + 120, fw, fh - 120, r);
     c.save(); c.shadowColor = "rgba(0,0,0,.18)"; c.shadowBlur = 14; c.shadowOffsetY = -2; c.fillStyle = "#fff"; c.fill(front); c.restore(); fill(front, false);
     c.strokeStyle = "rgba(255,255,255,.55)"; c.lineWidth = 3; c.stroke(front);
@@ -7508,13 +7514,14 @@ window.EDV_openClass = (() => {
     const ims = [];
     for (const f of fd.files) { const img = new Image(); img.src = URL.createObjectURL(f); try { await img.decode(); } catch { continue; } const key = nid(); imgStore.set(key, { img, w: img.naturalWidth, h: img.naturalHeight, blob: f }); projSaveFile(key, "img", f); ims.push({ key, ar: img.naturalWidth / img.naturalHeight }); }
     if (!ims.length) { notify("No se pudieron abrir esas imágenes."); return; }
-    const fb = await folderBlob(fd.style, fd.color, label);
-    const fimg = new Image(); fimg.src = URL.createObjectURL(fb); await fimg.decode();
-    const fkey = nid(); imgStore.set(fkey, { img: fimg, w: fimg.naturalWidth, h: fimg.naturalHeight, blob: fb }); projSaveFile(fkey, "img", fb);
+    const mkLayer = async (front) => { const bl = await folderBlob(fd.style, fd.color, front ? label : "", front); const im2 = new Image(); im2.src = URL.createObjectURL(bl); await im2.decode(); const k = nid(); imgStore.set(k, { img: im2, w: im2.naturalWidth, h: im2.naturalHeight, blob: bl }); projSaveFile(k, "img", bl); return { k, ar: im2.naturalWidth / im2.naturalHeight }; };
+    const backL = await mkLayer(false), frontL = await mkLayer(true), fkey = backL.k;
     checkpoint();
     const fw = vert ? 0.42 : 0.22, fx = 0.5, fy = vert ? 0.6 : 0.66;
     const clickA = st + 0.55, clickB = en - 0.75;
+    // la etiqueta va en la capa de adelante; las dos capas tienen el mismo tamaño para quedar una sobre otra
     const folder = { id: nid(), clipId: H0.clip.id, start: st, end: en, key: fkey, x: fx, y: fy, w: fw, round: false, gfx: true, anim: "folder", clickA, clickB, label: "📁 Carpeta · " + label };
+    const front = { id: nid(), clipId: H0.clip.id, start: st, end: en, key: frontL.k, x: fx, y: fy, w: fw, round: false, gfx: true, anim: "folder", clickA, clickB, link: folder.id, label: "📁 Bolsillo de la carpeta" };
     // dónde caen: en abanico alrededor de la carpeta, sueltas por todo el video (sin salirse)
     const n = ims.length, rx = vert ? 0.38 : 0.36, ryIn = vert ? 0.27 : 0.3, ryOut = vert ? 0.47 : 0.52;
     const fHalfW = fw / 2, fHalfH = (fw * ed.W / ed.H) * 0.47; // tamaño de la carpeta, para no taparla
@@ -7531,9 +7538,9 @@ window.EDV_openClass = (() => {
       if (Math.abs(x - fx) < fHalfW + w / 2 - 0.02 && y + hh / 2 > fy - fHalfH) y = Math.max(hh / 2 + 0.03, fy - fHalfH - hh / 2 - 0.01);
       return { id: nid(), clipId: H0.clip.id, start: clickA + 0.05 + i * step, end: Math.max(clickA + 0.05 + i * step + 1.2, clickB - 0.02 - i * backStep), key: m.key, seed: +Math.random().toFixed(3),
         x: +x.toFixed(3), y: +y.toFixed(3), w: +w.toFixed(3),
-        rot: Math.round((Math.random() - 0.5) * 26), frame: "white", round: false, anim: "burst", ox: fx, oy: fy, label: "📁 Sale de la carpeta" };
+        rot: Math.round((Math.random() - 0.5) * 26), frame: "white", round: false, anim: "burst", ox: fx, oy: fy, burstOf: folder.id, label: "📁 Sale de la carpeta" };
     });
-    ed.images.push(folder, ...items); ed.dirty = true;
+    ed.images.push(folder, ...items, front); ed.dirty = true;
     checkpoint(); renderAll(); selectItem("images", folder.id); drawEditor();
     notify(`📁 ¡Listo! Dale ▶ para ver cómo salen ${items.length} cosas de tu carpeta y vuelven a entrar. Cada una se puede mover o cambiar en su tarjeta.`);
   };
@@ -7883,7 +7890,7 @@ window.EDV_openClass = (() => {
     if (!libShown && ed.tab === "photo") { libShown = true; libRender(); }
     const list = $("photoList"); list.textContent = "";
     ed.images.forEach((it, i) => {
-      if (!clipById(it.clipId)) return;
+      if (!clipById(it.clipId) || it.link) return;
       const im = imgStore.get(it.key);
       const thumb = im ? h("img", { src: imThumb(im), alt: "", style: "width:54px;height:36px;object-fit:cover;border-radius:5px;border:1px solid var(--line)" }) : null;
       const body = [h("div", { style: "display:flex;gap:10px;align-items:center" }, thumb,
@@ -7891,7 +7898,7 @@ window.EDV_openClass = (() => {
       body.push(h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!it.full, onchange: (e) => { checkpoint(); it.full = e.target.checked; if (it.full) it.round = false; ed.dirty = true; checkpoint(); renderAll(); drawEditor(); } }), it.behind ? " 🖼 Que llene toda la pantalla (queda de fondo detrás de ti)" : " 🖼 Que llene toda la pantalla (tapa el video)"));
       if (im && !it.gfx) body.push(h("div", { class: "btn-row", style: "margin:0;gap:6px" },
         h("button", { class: "btn sm", title: "Pone otro archivo en el mismo lugar, tamaño y tiempo", onclick: () => replaceImageItem(it, !!im.vid) }, im.vid ? "🔄 Cambiar por otro video" : "🔄 Cambiar por otra foto"),
-        h("button", { class: "btn sm", onclick: () => { checkpoint(); ed.images = ed.images.filter((x) => x !== it); ed.sel = null; ed.dirty = true; checkpoint(); renderAll(); drawEditor(); } }, "🗑 Quitar")));
+        h("button", { class: "btn sm", onclick: () => { checkpoint(); ed.images = ed.images.filter((x) => x !== it && x.link !== it.id); ed.sel = null; ed.dirty = true; checkpoint(); renderAll(); drawEditor(); } }, "🗑 Quitar")));
       if (!it.gfx) body.push(h("label", { class: "check", title: "Tu figura queda encima: la foto o el video se ve detrás de ti, como las letras detrás de mí" }, h("input", { type: "checkbox", checked: !!it.behind, onchange: (e) => { checkpoint(); it.behind = e.target.checked; if (it.behind) ensureBehind(); ed.dirty = true; checkpoint(); renderAll(); drawEditor(); } }), " 🧍 Detrás de mí (cuando sales en cámara)"));
       if (!it.gfx && !it.full && im) {
         // acomodos de un toque, como en los Reels de tendencia: tu pantalla arriba a todo lo ancho y tú abajo
