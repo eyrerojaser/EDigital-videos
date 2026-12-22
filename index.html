@@ -5116,11 +5116,17 @@ window.EDV_openClass = (() => {
       }
     }
     // Letras detrás de ti: se dibujan las letras y encima se vuelve a poner tu figura recortada
-    const behindTs = ed.texts.filter((t) => t.behind && t.clipId === clip.id && ct >= t.start - 0.04 && ct <= t.end && t.text.trim());
-    if (behindTs.length) drawBehind(c, W, H, behindTs, clip, ct);
-    // Fotos, capturas y videos pequeños (encima del video, no se mueven con el zoom)
+    // (también fotos y videos pequeños marcados «Detrás de mí»)
     syncOverlayVideos(clip, ct);
+    const behindTs = ed.texts.filter((t) => t.behind && t.clipId === clip.id && ct >= t.start - 0.04 && ct <= t.end && t.text.trim());
+    const behindIms = ed.images.filter((it) => it.behind && it.clipId === clip.id && ct >= it.start - 0.04 && ct <= it.end);
+    if (behindTs.length || behindIms.length) drawBehind(c, W, H, () => {
+      for (const it of behindIms) drawPhoto(c, it, W, H, 1, animOf(it, ct, editing(it)));
+      for (const t of behindTs) drawText(c, t, W, H, 1, animOf(t, ct, editing(t)));
+    }, clip, ct);
+    // Fotos, capturas y videos pequeños (encima del video, no se mueven con el zoom)
     for (const it of ed.images) {
+      if (it.behind) continue; // ya se dibujaron detrás de ti
       if (it.clipId !== clip.id || ct < it.start - 0.04 || ct > it.end) continue;
       drawPhoto(c, it, W, H, 1, animOf(it, ct, editing(it)));
     }
@@ -5232,7 +5238,7 @@ window.EDV_openClass = (() => {
       behind.ready = true; drawEditor();
     });
   }
-  function drawBehind(c, W, H, ts, clip, ct) {
+  function drawBehind(c, W, H, drawLayer, clip, ct) {
     // se trabaja con los píxeles reales del lienzo (puede ser más grande que W×H en pantallas nítidas)
     const CW = c.canvas.width, CH = c.canvas.height;
     if (!behind.snap || behind.snap.width !== CW || behind.snap.height !== CH) {
@@ -5257,8 +5263,8 @@ window.EDV_openClass = (() => {
         if (!ed.playing && !ed.exporting) drawEditor(); // en pausa: se vuelve a dibujar ya con tu figura exacta
       });
     }
-    // 3) las letras
-    for (const t of ts) drawText(c, t, W, H, 1, animOf(t, ct, editing(t)));
+    // 3) lo que va detrás: letras, fotos o videos pequeños
+    drawLayer();
     // 4) tu figura encima de las letras
     if (behind.maskKey) {
       const pc = behind.person.getContext("2d");
@@ -7547,7 +7553,25 @@ window.EDV_openClass = (() => {
       const thumb = im ? h("img", { src: imThumb(im), alt: "", style: "width:54px;height:36px;object-fit:cover;border-radius:5px;border:1px solid var(--line)" }) : null;
       const body = [h("div", { style: "display:flex;gap:10px;align-items:center" }, thumb,
           h("div", { style: "flex:1" }, rangeRow("Tamaño", 3, 100, 1, Math.round(it.w * 100), "%", (v) => (it.w = v / 100))))];
-      body.push(h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!it.full, onchange: (e) => { checkpoint(); it.full = e.target.checked; if (it.full) it.round = false; ed.dirty = true; checkpoint(); renderAll(); drawEditor(); } }), " 🖼 Que llene toda la pantalla (tapa el video)"));
+      body.push(h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!it.full, onchange: (e) => { checkpoint(); it.full = e.target.checked; if (it.full) it.round = false; ed.dirty = true; checkpoint(); renderAll(); drawEditor(); } }), it.behind ? " 🖼 Que llene toda la pantalla (queda de fondo detrás de ti)" : " 🖼 Que llene toda la pantalla (tapa el video)"));
+      if (!it.gfx) body.push(h("label", { class: "check", title: "Tu figura queda encima: la foto o el video se ve detrás de ti, como las letras detrás de mí" }, h("input", { type: "checkbox", checked: !!it.behind, onchange: (e) => { checkpoint(); it.behind = e.target.checked; if (it.behind) ensureBehind(); ed.dirty = true; checkpoint(); renderAll(); drawEditor(); } }), " 🧍 Detrás de mí (cuando sales en cámara)"));
+      if (!it.gfx && !it.full && im) {
+        // acomodos de un toque, como en los Reels de tendencia: tu pantalla arriba a todo lo ancho y tú abajo
+        const ar = (im.w || (im.img && im.img.naturalWidth) || 16) / (im.h || (im.img && im.img.naturalHeight) || 9);
+        const place = (where) => {
+          checkpoint();
+          const vert = ed.H > ed.W, m = 0.025;
+          if (where === "side") { it.w = vert ? 0.46 : 0.4; it.x = 1 - m - it.w / 2; const hh = (it.w * ed.W / ar) / ed.H; it.y = Math.min(1 - m - hh / 2, 0.62); }
+          else { it.w = vert ? 0.95 : 0.6; it.x = 0.5; const hh = (it.w * ed.W / ar) / ed.H; it.y = where === "top" ? m + hh / 2 + (vert ? 0.03 : 0) : 1 - m - hh / 2 - (vert ? 0.06 : 0); }
+          if (!it.frame || it.frame === "none") { it.frame = "round"; it.round = true; }
+          it.rot = 0; ed.dirty = true; checkpoint(); renderAll(); drawEditor();
+        };
+        body.push(h("div", {}, h("span", { class: "row-head" }, "Acomodar de un toque"),
+          h("div", { class: "btn-row", style: "margin:0;gap:6px" },
+            h("button", { class: "btn sm", title: "Como en los Reels de tendencia: tu pantalla arriba, a todo lo ancho, y tú abajo", onclick: () => place("top") }, "⬆ Arriba, a lo ancho"),
+            h("button", { class: "btn sm", onclick: () => place("bottom") }, "⬇ Abajo, a lo ancho"),
+            h("button", { class: "btn sm", onclick: () => place("side") }, "➡ Al lado"))));
+      }
       if (!it.gfx && !it.full) {
         body.push(h("div", {}, h("span", { class: "row-head" }, "Marco"),
           h("div", { class: "anim-seg frame-seg" }, ...FRAMES.map(([v, l]) => h("button", { "aria-pressed": String(marcoOf(it) === v),
