@@ -925,6 +925,11 @@ kbd { font: 500 .8em var(--mono); border: 1px solid var(--line); border-bottom-w
       <div class="btn-row"><button class="btn primary" id="cfSave">🗓 Guardar en mi calendario</button></div>
     </div>
   </dialog>
+  <dialog id="appVidDlg" class="phone-dlg" aria-labelledby="appVidTitle">
+    <div class="pd-head"><h2 id="appVidTitle">📂 Mis videos en la app</h2><button class="icon-btn" id="appVidClose" aria-label="Cerrar">✕</button></div>
+    <p class="tip" style="margin:0 0 8px">Tus grabaciones y videos guardados aquí. Toca uno para usarlo; no hay que descargarlo.</p>
+    <div id="appVidList" style="display:flex;flex-direction:column;gap:6px;max-height:60vh;overflow:auto"></div>
+  </dialog>
   <dialog id="batchDlg" class="phone-dlg" aria-labelledby="batchTitle">
     <div class="pd-head"><h2 id="batchTitle">🪄 Editor automático</h2><button class="icon-btn" id="batchClose" aria-label="Cerrar">✕</button></div>
     <div class="batch-opts">
@@ -1414,7 +1419,7 @@ kbd { font: 500 .8em var(--mono); border: 1px solid var(--line); border-bottom-w
         <details class="sec" data-sec="clips" open id="clipsBox"><summary>🎞 Videos de este proyecto</summary>
           <p class="tip" style="margin:0 0 6px">Une varias grabaciones en un solo video. Se reproducen en este orden.</p>
           <div class="list" id="clipList" data-empty="Todavía no hay videos."></div>
-          <label class="btn sm" for="addFile" style="cursor:pointer" title="Suma al final otro video que ya tienes guardado">＋ Sumar otro video que ya tienes guardado</label>
+          <div class="btn-row" style="margin:0;gap:6px"><label class="btn sm" for="addFile" style="cursor:pointer" title="Un video MP4, MOV o WebM de tu computadora">＋ Video de mi computadora</label><button class="btn sm" id="addFromApp" title="Un video que ya grabaste o editaste en esta app">📂 De mis videos en la app</button></div>
           <input type="file" id="addFile" accept="video/mp4,video/webm,video/quicktime,video/*" multiple hidden>
         </details>
       </div>
@@ -1542,7 +1547,7 @@ kbd { font: 500 .8em var(--mono); border: 1px solid var(--line); border-bottom-w
         <p class="tip">Aparecen donde está el cursor rojo. Arrástralos sobre el video para moverlos; la esquina dorada cambia el tamaño.</p>
         <label class="btn sm" for="photoFile" style="cursor:pointer">＋ Agregar foto, logo o captura</label>
         <input type="file" id="photoFile" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
-        <label class="btn sm" for="ovVidFile" style="cursor:pointer;margin-top:6px" title="Otro video tuyo (por ejemplo, el calendario poniendo las citas) en una ventanita encima de este">🎬 Agregar video pequeño encima</label>
+        <div class="btn-row" style="margin:6px 0 0;gap:6px"><label class="btn sm" for="ovVidFile" style="cursor:pointer" title="Otro video tuyo (por ejemplo, el calendario poniendo las citas) en una ventanita encima de este">🎬 Agregar video pequeño encima</label><button class="btn sm" id="ovFromApp" title="Usar un video que ya grabaste en esta app">📂 De mis videos en la app</button></div>
         <input type="file" id="ovVidFile" accept="video/*" hidden>
                 <p class="tip" style="margin:4px 0 0">💡 Captura con <b>Win + Shift + S</b> y pégala con <b>Ctrl + V</b>.</p>
         <div class="list" id="photoList" data-empty="Aún no hay nada en tu video." style="margin-top:8px"></div>
@@ -6178,9 +6183,8 @@ window.EDV_openClass = (() => {
   $("segReplace").onclick = () => {
     const sg = selSeg(); if (!sg) { notify("Primero toca en la línea de tiempo el video que quieres reemplazar."); return; }
     const old = sg.clip;
-    const inp = h("input", { type: "file", accept: "video/*", hidden: "" });
-    inp.onchange = async () => {
-      const f = inp.files[0]; inp.remove(); if (!f) return;
+    pickAppVideo("🔄 Reemplazar este video").then(async (f) => {
+      if (!f) return;
       notify("🔄 Cambiando el video…");
       const idx = ed.clips.indexOf(old);
       checkpoint(); const h0 = hist.undo.length; // todo el cambio se deshace de un solo toque
@@ -6194,8 +6198,7 @@ window.EDV_openClass = (() => {
       rebuild(); checkpoint(); if (hist.undo.length > h0 + 1) hist.undo.length = h0 + 1; updateTlTools();
       renderAll(); await seekOut(Math.min(ed.t, total)); drawEditor();
       notify("🔄 Listo: video reemplazado. Tus textos, fotos y efectos se quedaron en los mismos segundos. Si algo no te gusta, toca ↶.");
-    };
-    document.body.append(inp); inp.click();
+    });
   };
   $("edJoinSeg").onclick = joinSeg;
   $("edUndo").onclick = undo;
@@ -6407,6 +6410,59 @@ window.EDV_openClass = (() => {
     if (!ed.seg) seekOut(0);
   };
 
+  // ---------- 📂 Elegir un video que ya está guardado en la app (Mis proyectos y Calendario) ----------
+  async function appVideos() {
+    const out = [];
+    try {
+      const recs = (await idb("projects", "readonly", (st) => st.getAll())) || [];
+      const files = (await idb("files", "readonly", (st) => st.getAll())) || [];
+      const byKey = new Map(files.filter((f) => f.kind === "video").map((f) => [f.key, f]));
+      recs.sort((a, b) => b.updated - a.updated);
+      for (const r of recs) r.clips.forEach((c, i) => {
+        const f = byKey.get(r.id + ":" + (c.srcId || c.id) + ":video"); if (!f || !f.blob) return;
+        out.push({ name: r.clips.length > 1 ? `${r.name} · video ${i + 1}` : r.name, thumb: i === 0 ? r.thumb : null, blob: f.blob, when: r.updated, from: "Grabación" });
+      });
+    } catch {}
+    try {
+      const posts = await calAll();
+      for (const p of posts) if (p.video) out.push({ name: p.title || p.fileName || "Video del calendario", thumb: p.thumb ? thumbOf(p) : null, blob: p.video, when: p.created || p.when, from: "Video final (calendario)" });
+    } catch {}
+    return out;
+  }
+  function pickAppVideo(title) {
+    return new Promise(async (res) => {
+      const dlg = $("appVidDlg"), list = $("appVidList"); list.textContent = "";
+      $("appVidTitle").textContent = title || "📂 Mis videos en la app";
+      list.append(h("p", { class: "tip" }, "Buscando tus videos…"));
+      let done = false; const finish = (v) => { if (done) return; done = true; dlg.close(); res(v); };
+      $("appVidClose").onclick = () => finish(null);
+      dlg.onclose = () => finish(null);
+      dlg.showModal();
+      const vids = await appVideos(); list.textContent = "";
+      // también se puede elegir uno de la computadora desde aquí mismo
+      const pc = h("input", { type: "file", accept: "video/*", hidden: "" }); pc.onchange = () => { const f = pc.files[0]; pc.remove(); if (f) finish(f); };
+      list.append(pc, h("button", { class: "btn sm", style: "align-self:flex-start", onclick: () => pc.click() }, "💻 Elegir uno de mi computadora"));
+      if (!vids.length) { list.append(h("p", { class: "tip" }, "Todavía no tienes videos guardados en la app. Cuando grabes o abras un video en el editor, se guarda solo en Mis proyectos.")); return; }
+      for (const v of vids) {
+        const th = h("span", { style: `flex:0 0 72px;height:46px;border-radius:8px;background:#2A1E24 center/cover no-repeat;${v.thumb ? `background-image:url("${v.thumb}")` : ""}` });
+        list.append(h("button", { class: "btn", style: "display:flex;gap:10px;align-items:center;justify-content:flex-start;text-align:left;padding:6px 8px", onclick: () => {
+          const f = v.blob instanceof File ? v.blob : new File([v.blob], v.name.replace(/[\\/:*?"<>|]+/g, "") + (/mp4/.test(v.blob.type) ? ".mp4" : ".webm"), { type: v.blob.type || "video/webm" });
+          finish(f);
+        } }, th, h("span", { style: "flex:1;min-width:0" }, h("b", { style: "display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" }, v.name),
+          h("small", { style: "color:var(--muted)" }, `${v.from} · ${new Date(v.when || Date.now()).toLocaleDateString("es", { day: "numeric", month: "short" })} · ${(v.blob.size / 1048576).toFixed(1)} MB`))));
+      }
+    });
+  }
+  $("addFromApp").onclick = async () => {
+    const f = await pickAppVideo("📂 Sumar un video guardado"); if (!f) return;
+    $("edStatus").textContent = `Cargando ${f.name}…`;
+    await addClip(f, f.name.replace(/\.[^.]+$/, ""), [], "es");
+    $("edStatus").textContent = ""; renderAll(); drawEditor();
+    notify("🎞 Listo: lo sumé al final de tu video.");
+  };
+  $("ovFromApp").onclick = async () => {
+    const f = await pickAppVideo("📂 Video pequeño encima"); if (f) addOverlayVideo(f);
+  };
   // ---------- Pestaña Cortar ----------
   function renderCut() {
     const show = (m) => (m ? `${fmtT(toOut(m.clip, m.ct) ?? 0)} · video ${ed.clips.indexOf(m.clip) + 1}` : "—");
@@ -7169,8 +7225,9 @@ window.EDV_openClass = (() => {
   // 🔄 Reemplazar una foto o un video encima, sin perder dónde estaba ni cuánto dura
   function replaceImageItem(it, isVid) {
     const inp = h("input", { type: "file", accept: isVid ? "video/*" : "image/*", hidden: "" });
+    if (isVid) { pickAppVideo("🔄 Cambiar por otro video").then((f) => { if (f) { Object.defineProperty(inp, "_f", { value: f }); inp.onchange(); } }); }
     inp.onchange = async () => {
-      const f = inp.files[0]; inp.remove(); if (!f) return;
+      const f = inp._f || inp.files[0]; inp.remove(); if (!f) return;
       try {
         const key = nid();
         if (isVid || /^video\//.test(f.type)) { const im = await loadOverlayVideo(f); imgStore.set(key, im); projSaveFile(key, "vid", f); checkpoint(); it.key = key; it.vid = true; if (im.dur) it.end = Math.min(it.end, it.start + im.dur); it.from = 0; }
@@ -7178,7 +7235,7 @@ window.EDV_openClass = (() => {
         ed.dirty = true; checkpoint(); renderAll(); drawEditor(); notify("🔄 Listo: cambiado. Quedó en el mismo lugar y con el mismo tiempo.");
       } catch { notify("No se pudo abrir ese archivo. Prueba con otro."); }
     };
-    document.body.append(inp); inp.click();
+    if (!isVid) { document.body.append(inp); inp.click(); }
   }
   $("ovVidFile").onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) addOverlayVideo(f); };
   const imThumb = (im) => (im.vid ? im.thumb : im.img.src);
