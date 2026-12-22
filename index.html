@@ -1110,6 +1110,7 @@ kbd { font: 500 .8em var(--mono); border: 1px solid var(--line); border-bottom-w
       <div class="seg-panel" id="segPanel" hidden>
         <span class="seg-title" id="segTitle">Parte seleccionada</span>
         <button class="btn seg-del" id="segDel" title="Quita este pedazo del video (puedes deshacerlo con ↶)">🗑 Eliminar esta parte</button>
+        <button class="btn sm" id="segReplace" title="Cambia este video por otro y conserva tus textos, fotos y efectos">🔄 Reemplazar este video</button>
         <details class="seg-more" id="segMore"><summary>⚙️ Velocidad, volumen y mover esta parte</summary>
         <div class="seg-ctl"><span>Velocidad</span>
           <div class="seg" id="segSpeed"><button data-v="0.5">0.5×</button><button data-v="1">1×</button><button data-v="1.5">1.5×</button><button data-v="2">2×</button><button data-v="3">3×</button></div></div>
@@ -5756,7 +5757,8 @@ window.EDV_openClass = (() => {
     $("edRedo").disabled = !hist.redo.length;
     $("edSplit").disabled = !total || ed.exporting;
     $("edDelSeg").disabled = !!ed.exporting;
-    $("edDelSeg").classList.toggle("armed", !!s);
+    $("edDelSeg").classList.toggle("armed", !!s || !!ed.sel);
+    $("edDelSeg").title = ed.sel ? "Quitar lo que elegiste (tecla Supr)" : "Eliminar el pedazo marcado (tecla Supr)";
     $("edJoinSeg").disabled = !s || !joinable(s) || ed.exporting;
     renderSegPanel();
   }
@@ -6162,8 +6164,39 @@ window.EDV_openClass = (() => {
     checkpoint();
   };
   $("edSplit").onclick = splitHere;
-  $("edDelSeg").onclick = () => { if (!selSeg()) { notify("Primero toca en la línea de tiempo el pedazo que quieres quitar (se marca con borde dorado) y luego pulsa «Eliminar»."); return; } deleteSeg(); };
+  // ✕ Eliminar: si tienes elegido un texto, foto, video encima, zoom… lo quita; si no, quita el pedazo de video marcado
+  function deleteSelItem() {
+    const S = ed.sel; if (!S || !ed[S.kind]) return false;
+    const it = ed[S.kind].find((x) => x.id === S.id); if (!it) return false;
+    checkpoint(); ed[S.kind] = ed[S.kind].filter((x) => x !== it); ed.sel = null; ed.dirty = true; checkpoint(); renderAll(); drawEditor();
+    notify(`🗑 Quitado: ${(it.label || it.text || "el elemento").toString().split("\n")[0].slice(0, 30)}. Si te equivocaste, toca ↶.`);
+    return true;
+  }
+  $("edDelSeg").onclick = () => { if (deleteSelItem()) return; if (!selSeg()) { notify("Primero toca lo que quieres quitar: un pedazo del video, o un texto, foto o «Video encima» en la línea de tiempo. Luego pulsa «Eliminar»."); return; } deleteSeg(); };
   $("segDel").onclick = deleteSeg;
+  // 🔄 Reemplazar el video: el nuevo toma su lugar y se quedan tus textos, fotos, zooms y efectos (en los mismos segundos)
+  $("segReplace").onclick = () => {
+    const sg = selSeg(); if (!sg) { notify("Primero toca en la línea de tiempo el video que quieres reemplazar."); return; }
+    const old = sg.clip;
+    const inp = h("input", { type: "file", accept: "video/*", hidden: "" });
+    inp.onchange = async () => {
+      const f = inp.files[0]; inp.remove(); if (!f) return;
+      notify("🔄 Cambiando el video…");
+      const idx = ed.clips.indexOf(old);
+      checkpoint(); const h0 = hist.undo.length; // todo el cambio se deshace de un solo toque
+      const nc = await addClip(f, f.name.replace(/\.[^.]+$/, "")); if (!nc) return;
+      ed.clips = ed.clips.filter((x) => x !== nc); ed.clips.splice(Math.max(0, idx), 0, nc); ed.clips = ed.clips.filter((x) => x !== old);
+      for (const k of ["texts", "zooms", "marks", "images", "reels"]) for (const it of ed[k]) if (it.clipId === old.id) { it.clipId = nc.id; it.end = Math.min(it.end, nc.duration); it.start = Math.min(it.start, Math.max(0, it.end - 0.3)); }
+      ed[ "texts" ] = ed.texts.filter((x) => x.end - x.start > 0.05);
+      if (ed.curClip === old) { ed.curClip = null; }
+      ed.sel = null; tls.sel = null; ed.dirty = true;
+      if (ed.clips[0] === nc) setOutputSize(nc);
+      rebuild(); checkpoint(); if (hist.undo.length > h0 + 1) hist.undo.length = h0 + 1; updateTlTools();
+      renderAll(); await seekOut(Math.min(ed.t, total)); drawEditor();
+      notify("🔄 Listo: video reemplazado. Tus textos, fotos y efectos se quedaron en los mismos segundos. Si algo no te gusta, toca ↶.");
+    };
+    document.body.append(inp); inp.click();
+  };
   $("edJoinSeg").onclick = joinSeg;
   $("edUndo").onclick = undo;
   $("edRedo").onclick = redo;
@@ -6175,6 +6208,7 @@ window.EDV_openClass = (() => {
     if (mod && k === "z" && !e.shiftKey) { e.preventDefault(); undo(); }
     else if (mod && (k === "y" || (k === "z" && e.shiftKey))) { e.preventDefault(); redo(); }
     else if (!mod && !e.altKey && k === "s") { e.preventDefault(); splitHere(); }
+    else if (!mod && (e.key === "Delete" || e.key === "Backspace") && ed.sel) { e.preventDefault(); deleteSelItem(); }
     else if (!mod && (e.key === "Delete" || e.key === "Backspace") && selSeg()) { e.preventDefault(); deleteSeg(); }
   });
   $("edPlay").onclick = () => (ed.playing ? pause() : play());
@@ -7132,6 +7166,20 @@ window.EDV_openClass = (() => {
     addItem("images", () => ({ key, vid: true, from: 0, x: vert ? 0.5 : 0.74, y: vert ? 0.3 : 0.32, w: +w.toFixed(3), round: true, anim: "pop", label: "Video encima" }), dur);
     notify("🎬 Listo. Arrástralo para moverlo y usa la esquina dorada para el tamaño. Dale play para verlo andar.");
   }
+  // 🔄 Reemplazar una foto o un video encima, sin perder dónde estaba ni cuánto dura
+  function replaceImageItem(it, isVid) {
+    const inp = h("input", { type: "file", accept: isVid ? "video/*" : "image/*", hidden: "" });
+    inp.onchange = async () => {
+      const f = inp.files[0]; inp.remove(); if (!f) return;
+      try {
+        const key = nid();
+        if (isVid || /^video\//.test(f.type)) { const im = await loadOverlayVideo(f); imgStore.set(key, im); projSaveFile(key, "vid", f); checkpoint(); it.key = key; it.vid = true; if (im.dur) it.end = Math.min(it.end, it.start + im.dur); it.from = 0; }
+        else { const img = new Image(); img.src = URL.createObjectURL(f); await img.decode(); imgStore.set(key, { img, w: img.naturalWidth, h: img.naturalHeight, blob: f }); projSaveFile(key, "img", f); checkpoint(); it.key = key; }
+        ed.dirty = true; checkpoint(); renderAll(); drawEditor(); notify("🔄 Listo: cambiado. Quedó en el mismo lugar y con el mismo tiempo.");
+      } catch { notify("No se pudo abrir ese archivo. Prueba con otro."); }
+    };
+    document.body.append(inp); inp.click();
+  }
   $("ovVidFile").onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) addOverlayVideo(f); };
   const imThumb = (im) => (im.vid ? im.thumb : im.img.src);
   // Que cada video pequeño vaya al mismo paso que el tuyo (y se quede quieto cuando pausas)
@@ -7715,6 +7763,9 @@ window.EDV_openClass = (() => {
       const body = [h("div", { style: "display:flex;gap:10px;align-items:center" }, thumb,
           h("div", { style: "flex:1" }, rangeRow("Tamaño", 3, 100, 1, Math.round(it.w * 100), "%", (v) => (it.w = v / 100))))];
       body.push(h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!it.full, onchange: (e) => { checkpoint(); it.full = e.target.checked; if (it.full) it.round = false; ed.dirty = true; checkpoint(); renderAll(); drawEditor(); } }), it.behind ? " 🖼 Que llene toda la pantalla (queda de fondo detrás de ti)" : " 🖼 Que llene toda la pantalla (tapa el video)"));
+      if (im && !it.gfx) body.push(h("div", { class: "btn-row", style: "margin:0;gap:6px" },
+        h("button", { class: "btn sm", title: "Pone otro archivo en el mismo lugar, tamaño y tiempo", onclick: () => replaceImageItem(it, !!im.vid) }, im.vid ? "🔄 Cambiar por otro video" : "🔄 Cambiar por otra foto"),
+        h("button", { class: "btn sm", onclick: () => { checkpoint(); ed.images = ed.images.filter((x) => x !== it); ed.sel = null; ed.dirty = true; checkpoint(); renderAll(); drawEditor(); } }, "🗑 Quitar")));
       if (!it.gfx) body.push(h("label", { class: "check", title: "Tu figura queda encima: la foto o el video se ve detrás de ti, como las letras detrás de mí" }, h("input", { type: "checkbox", checked: !!it.behind, onchange: (e) => { checkpoint(); it.behind = e.target.checked; if (it.behind) ensureBehind(); ed.dirty = true; checkpoint(); renderAll(); drawEditor(); } }), " 🧍 Detrás de mí (cuando sales en cámara)"));
       if (!it.gfx && !it.full && im) {
         // acomodos de un toque, como en los Reels de tendencia: tu pantalla arriba a todo lo ancho y tú abajo
