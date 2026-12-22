@@ -1081,8 +1081,9 @@ kbd { font: 500 .8em var(--mono); border: 1px solid var(--line); border-bottom-w
         </div>
       </div>
       <div id="camVNote" hidden style="margin:0 0 12px">
-        <label class="range-row">Tu cámara en el vertical <input type="range" id="camVZoom" min="0" max="100" step="5" value="45"><output id="camVZoomOut">media</output></label>
-        <p class="tip" style="margin:2px 0 0">Tu cámara es horizontal. A la izquierda se ve completa (con franjas arriba y abajo); a la derecha llena todo el video, más de cerca.</p>
+        <div class="btn-row" style="margin:0 0 6px;gap:6px"><button class="btn sm" type="button" id="camVFill">📱 Llenar toda la pantalla</button><button class="btn sm" type="button" id="camVAll">🖼️ Verme completa</button></div>
+        <label class="range-row">Tu cámara en el vertical <input type="range" id="camVZoom" min="0" max="100" step="5" value="100"><output id="camVZoomOut">de cerca</output></label>
+        <p class="tip" style="margin:2px 0 0">La cámara de la computadora es horizontal. «Llenar toda la pantalla» la acerca para que no queden espacios; «Verme completa» la muestra entera y rellena arriba y abajo con tu imagen borrosa, sin franjas negras. Para la mejor calidad en vertical, graba con tu teléfono parado («Conectar mi teléfono»).</p>
       </div>
       <div class="row" data-h-only data-modes="pip desk">
         <label class="range-row">Tamaño de tu ventanita <input type="range" id="camSizeRange" min="14" max="60" step="1" value="30"><output id="camSizeOut">30%</output></label>
@@ -3073,8 +3074,9 @@ window.EDV_openClass = (() => {
     ctx.drawImage(sf.img, sx, sy, sw, sh, x, y, dw, dh);
   }
   // Cuánto se acerca la pantalla (1 = se ve todo el ancho) y qué parte se ve; y cuánto se acerca tu cámara en «Solo cámara»
-  const vzoom = { z: 1, pan: 0.5, cam: 0.45 };
+  const vzoom = { z: 1, pan: 0.5, cam: 1 };
   try { Object.assign(vzoom, JSON.parse(localStorage.getItem("edigital-vzoom") || "{}")); } catch {}
+  try { if (!localStorage.getItem("edigital-vzoom-v2")) { vzoom.cam = 1; localStorage.setItem("edigital-vzoom-v2", "1"); localStorage.setItem("edigital-vzoom", JSON.stringify(vzoom)); } } catch {}
   const saveVzoom = () => { try { localStorage.setItem("edigital-vzoom", JSON.stringify(vzoom)); } catch {} };
   function drawCamVertical(W, H) {
     const cf = camFrame(); if (!cf) return;
@@ -3082,18 +3084,31 @@ window.EDV_openClass = (() => {
     const dw = cf.w * k, dh = cf.h * k, x = (W - dw) / 2, y = (H - dh) / 2;
     ctx.save();
     if (cam.mirror) { ctx.translate(W, 0); ctx.scale(-1, 1); }
+    // si quedan espacios arriba y abajo, en vez de franjas negras va tu misma cámara borrosa (como en Reels)
+    if (dh < H - 1 || dw < W - 1) {
+      const b = camBlurCv || (camBlurCv = document.createElement("canvas")), bw = 36, bh = Math.round(36 * H / W);
+      if (b.width !== bw || b.height !== bh) { b.width = bw; b.height = bh; }
+      const bc = b.getContext("2d"), kb = Math.max(bw / cf.w, bh / cf.h), cw = bw / kb, ch = bh / kb;
+      bc.drawImage(cf.img, (cf.w - cw) / 2, (cf.h - ch) / 2, cw, ch, 0, 0, bw, bh);
+      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(b, 0, 0, W, H);
+      ctx.fillStyle = "rgba(0,0,0,.25)"; ctx.fillRect(0, 0, W, H);
+    }
     ctx.drawImage(cf.img, x, y, dw, dh);
     ctx.restore();
   }
+  let camBlurCv = null;
   function renderVzoom() {
     $("vZoom").value = Math.round(vzoom.z * 100); $("vZoomOut").textContent = Math.round(vzoom.z * 100) + "%";
     $("vPan").value = Math.round(vzoom.pan * 100); $("vPanOut").textContent = vzoom.pan < 0.4 ? "izquierda" : vzoom.pan > 0.6 ? "derecha" : "centro";
     $("vPan").disabled = vzoom.z <= 1.001;
-    $("camVZoom").value = Math.round(vzoom.cam * 100); $("camVZoomOut").textContent = vzoom.cam < 0.25 ? "completa" : vzoom.cam > 0.75 ? "de cerca" : "media";
+    $("camVZoom").value = Math.round(vzoom.cam * 100); $("camVZoomOut").textContent = vzoom.cam < 0.25 ? "completa" : vzoom.cam > 0.75 ? "toda la pantalla" : "media";
   }
   $("vZoom").addEventListener("input", () => { vzoom.z = +$("vZoom").value / 100; saveVzoom(); renderVzoom(); });
   $("vPan").addEventListener("input", () => { vzoom.pan = +$("vPan").value / 100; saveVzoom(); renderVzoom(); });
   $("camVZoom").addEventListener("input", () => { vzoom.cam = +$("camVZoom").value / 100; saveVzoom(); renderVzoom(); });
+  $("camVFill").onclick = () => { vzoom.cam = 1; saveVzoom(); renderVzoom(); };
+  $("camVAll").onclick = () => { vzoom.cam = 0; saveVzoom(); renderVzoom(); };
   renderVzoom();
   // Abrir una página en una ventana con forma de celular (para grabarla en vertical)
   try { $("celUrl").value = localStorage.getItem("edigital-cel-url") || ""; } catch {}
