@@ -1506,6 +1506,16 @@ kbd { font: 500 .8em var(--mono); border: 1px solid var(--line); border-bottom-w
         <div class="gfx-labels" id="gfxLabels"></div>
         <div class="gfx-arrows" id="gfxArrows"></div>
         </details>
+        <details class="sec" data-sec="folder"><summary>📁 Carpeta mágica <small style="font-weight:400;color:var(--muted)">· las cosas salen y vuelven</small></summary>
+          <p class="tip" style="margin:0 0 6px">Como en los Reels de tendencia: aparece una carpeta, ¡clic!, salen volando tus fotos y capturas, y al final regresan adentro.</p>
+          <span class="row-head">Carpeta</span>
+          <div class="seg" id="fdStyle" style="margin-bottom:6px"><button data-v="gingham" aria-pressed="true">Cuadritos</button><button data-v="solid">Lisa</button><button data-v="dots">Puntitos</button></div>
+          <div class="swatches" id="fdColor"><button data-v="#C05A6B" style="background:#C05A6B" aria-label="Rosa viejo" aria-pressed="true"></button><button data-v="#C9437E" style="background:#C9437E" aria-label="Fucsia"></button><button data-v="#6FA8DC" style="background:#6FA8DC" aria-label="Celeste"></button><button data-v="#7FB77E" style="background:#7FB77E" aria-label="Verde"></button><button data-v="#C9A27A" style="background:#C9A27A" aria-label="Kraft"></button><button data-v="#2B2326" style="background:#2B2326" aria-label="Negro"></button></div>
+          <input type="text" id="fdLabel" maxlength="24" placeholder="Mis ideas" aria-label="Nombre de la carpeta" style="margin-top:6px">
+          <div class="btn-row" style="margin:6px 0 0;align-items:center"><label class="btn sm" for="fdFiles" style="cursor:pointer">🖼 Elegir fotos o capturas</label><input type="file" id="fdFiles" accept="image/png,image/jpeg,image/webp" multiple hidden><small id="fdCount" style="color:var(--muted)">Elige de 3 a 10.</small></div>
+          <label class="range-row" style="margin-top:6px">Duración <input type="range" id="fdDur" min="4" max="12" step="1" value="6"><output id="fdDurOut">6 s</output></label>
+          <div class="btn-row" style="margin-top:6px"><button class="btn sm primary" id="fdAdd" disabled>＋ Poner la carpeta aquí</button></div>
+        </details>
         <details class="sec" data-sec="poll" open><summary>📊 Encuesta y pregunta</summary>
           <p class="tip" style="margin:0 0 6px">Como los stickers de las historias de Instagram: invitan a comentar.</p>
           <div class="seg" id="pollKind" style="margin-bottom:6px"><button data-v="poll" aria-pressed="true">Encuesta</button><button data-v="ask">Pregunta</button><button data-v="slider">Emoji</button></div>
@@ -5218,6 +5228,17 @@ window.EDV_openClass = (() => {
     else if (an === "left") { dx = -(1 - ease(kin)) * 0.45; dx -= (1 - ease(kout)) * 0.45; a = Math.min(clamp(lt / 0.15, 0, 1), clamp((it.end - ct) / 0.15, 0, 1)); }
     else if (an === "up") { dy = (1 - ease(kin)) * 0.18 + (1 - ease(kout)) * 0.18; }
     else if (an === "pulse") { s = 1 + 0.07 * Math.sin(lt * 6); }
+    else if (an === "burst") { // sale volando de la carpeta y al final regresa adentro
+      const kout2 = clamp(lt / 0.7, 0, 1), kback = clamp((it.end - ct) / 0.55, 0, 1);
+      const pr = (kout2 < 1 ? backOut(kout2) : 1) * ease(kback);
+      dx = ((it.ox ?? it.x) - it.x) * (1 - pr); dy = ((it.oy ?? it.y) - it.y) * (1 - pr);
+      s = Math.max(0.05, 0.1 + 0.9 * pr); a = Math.min(clamp(lt / 0.06, 0, 1), clamp((it.end - ct) / 0.06, 0, 1));
+      return { a, s, dx, dy, rot: rot * Math.min(1, pr) };
+    } else if (an === "folder") { // aparece, hace «clic» al abrirse y al cerrarse
+      s = (kin < 1 ? backOut(kin) : 1);
+      for (const ck of [it.clickA, it.clickB]) if (ck != null) s *= 1 - 0.13 * Math.exp(-Math.pow((ct - ck) / 0.09, 2));
+      s *= 0.85 + 0.15 * kout; a = Math.min(clamp(lt / 0.12, 0, 1), kout);
+    }
     return { a, s, dx, dy, rot };
   }
   function applyAnim(c, A, cx, cy, W, H) {
@@ -7209,6 +7230,76 @@ window.EDV_openClass = (() => {
     const bl = await pollBlob(pollKind, q, a, b, em, gfxColor);
     const vert = ed.H > ed.W;
     addPhoto(bl, { base: vert ? 0.78 : 0.5, dur: 4, item: { round: false, gfx: true, anim: "pop", x: 0.5, y: vert ? 0.62 : 0.5, label: (pollKind === "poll" ? "Encuesta · " : pollKind === "ask" ? "Pregunta · " : "Emoji · ") + q.slice(0, 24) } });
+  };
+  // ---------- 📁 Carpeta mágica ----------
+  const fd = { style: "gingham", color: "#C05A6B", files: [] };
+  document.querySelectorAll("#fdStyle button").forEach((b) => b.addEventListener("click", () => { fd.style = b.dataset.v; document.querySelectorAll("#fdStyle button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); }));
+  document.querySelectorAll("#fdColor button").forEach((b) => b.addEventListener("click", () => { fd.color = b.dataset.v; document.querySelectorAll("#fdColor button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); }));
+  $("fdDur").addEventListener("input", () => { $("fdDurOut").textContent = $("fdDur").value + " s"; });
+  $("fdFiles").onchange = (e) => { fd.files = [...e.target.files].filter((f) => /^image\//.test(f.type)).slice(0, 12); e.target.value = ""; $("fdCount").textContent = fd.files.length ? `✓ ${fd.files.length} imagen${fd.files.length === 1 ? "" : "es"}` : "Elige de 3 a 10."; $("fdAdd").disabled = !fd.files.length; };
+  async function folderBlob(style, col, label) {
+    const W = 640, H = label ? 600 : 500, cv = document.createElement("canvas"); cv.width = W; cv.height = H; const c = cv.getContext("2d");
+    const x0 = 40, y0 = 30, fw = 560, fh = 420, tabW = 210, tabH = 46, r = 26;
+    const shape = (top) => { const p = new Path2D(); p.moveTo(x0 + r, y0 + top); p.lineTo(x0 + tabW - 20, y0 + top); p.quadraticCurveTo(x0 + tabW, y0 + top, x0 + tabW + 18, y0 + top + tabH); p.lineTo(x0 + fw - r, y0 + top + tabH); p.quadraticCurveTo(x0 + fw, y0 + top + tabH, x0 + fw, y0 + top + tabH + r); p.lineTo(x0 + fw, y0 + fh - r); p.quadraticCurveTo(x0 + fw, y0 + fh, x0 + fw - r, y0 + fh); p.lineTo(x0 + r, y0 + fh); p.quadraticCurveTo(x0, y0 + fh, x0, y0 + fh - r); p.lineTo(x0, y0 + top + r); p.quadraticCurveTo(x0, y0 + top, x0 + r, y0 + top); return p; };
+    const fill = (path, dark) => {
+      c.save(); c.clip(path);
+      if (style === "solid") { c.fillStyle = col; c.fillRect(0, 0, W, H); }
+      else {
+        c.fillStyle = "#FBF6F1"; c.fillRect(0, 0, W, H);
+        if (style === "gingham") { const st = 40; c.fillStyle = hexA(col, 0.55); for (let x = 0; x < W; x += st * 2) c.fillRect(x, 0, st, H); for (let y = 0; y < H; y += st * 2) c.fillRect(0, y, W, st); }
+        else { c.fillStyle = col; for (let y = 20, row = 0; y < H; y += 44, row++) for (let x = row % 2 ? 42 : 20; x < W; x += 44) { c.beginPath(); c.arc(x, y, 9, 0, Math.PI * 2); c.fill(); } }
+      }
+      if (dark) { c.fillStyle = "rgba(0,0,0,.14)"; c.fillRect(0, 0, W, H); }
+      c.restore();
+    };
+    c.shadowColor = "rgba(0,0,0,.22)"; c.shadowBlur = 24; c.shadowOffsetY = 10;
+    const back = shape(0); c.fillStyle = "#fff"; c.fill(back); c.shadowColor = "transparent"; fill(back, true);
+    // papelitos asomándose
+    c.fillStyle = "#fff"; c.save(); c.shadowColor = "rgba(0,0,0,.12)"; c.shadowBlur = 8; roundRect(c, x0 + 50, y0 + 70, fw - 100, 140, 10); c.fill(); c.fillStyle = "#F4EFEA"; roundRect(c, x0 + 80, y0 + 56, fw - 160, 120, 10); c.fill(); c.restore();
+    const front = new Path2D(); front.roundRect(x0, y0 + 120, fw, fh - 120, r);
+    c.save(); c.shadowColor = "rgba(0,0,0,.18)"; c.shadowBlur = 14; c.shadowOffsetY = -2; c.fillStyle = "#fff"; c.fill(front); c.restore(); fill(front, false);
+    c.strokeStyle = "rgba(255,255,255,.55)"; c.lineWidth = 3; c.stroke(front);
+    if (label) {
+      const f = fontOf("caveat"); await loadFont("caveat");
+      c.font = `${f[2]} 92px "${f[1]}", cursive`; c.textAlign = "center"; c.textBaseline = "middle";
+      c.lineWidth = 10; c.strokeStyle = "rgba(255,255,255,.85)"; c.strokeText(label, W / 2, y0 + fh + 72);
+      c.fillStyle = style === "solid" && col === "#2B2326" ? "#2B2326" : col; c.fillText(label, W / 2, y0 + fh + 72);
+    }
+    return toBlob(cv);
+  }
+  $("fdAdd").onclick = async () => {
+    const H0 = here(); if (!H0) { notify("Primero agrega un video."); return; }
+    if (!fd.files.length) { notify("Elige primero tus fotos o capturas."); return; }
+    const D = Math.min(+$("fdDur").value, Math.max(2.5, H0.clip.duration - 0.1));
+    const st = Math.max(0, Math.min(H0.ct, H0.clip.duration - D)), en = st + D;
+    const vert = ed.H > ed.W, label = $("fdLabel").value.trim() || $("fdLabel").placeholder;
+    notify("📁 Armando tu carpeta mágica…");
+    // las imágenes
+    const ims = [];
+    for (const f of fd.files) { const img = new Image(); img.src = URL.createObjectURL(f); try { await img.decode(); } catch { continue; } const key = nid(); imgStore.set(key, { img, w: img.naturalWidth, h: img.naturalHeight, blob: f }); projSaveFile(key, "img", f); ims.push({ key, ar: img.naturalWidth / img.naturalHeight }); }
+    if (!ims.length) { notify("No se pudieron abrir esas imágenes."); return; }
+    const fb = await folderBlob(fd.style, fd.color, label);
+    const fimg = new Image(); fimg.src = URL.createObjectURL(fb); await fimg.decode();
+    const fkey = nid(); imgStore.set(fkey, { img: fimg, w: fimg.naturalWidth, h: fimg.naturalHeight, blob: fb }); projSaveFile(fkey, "img", fb);
+    checkpoint();
+    const fw = vert ? 0.42 : 0.22, fx = 0.5, fy = vert ? 0.6 : 0.66;
+    const clickA = st + 0.55, clickB = en - 0.75;
+    const folder = { id: nid(), clipId: H0.clip.id, start: st, end: en, key: fkey, x: fx, y: fy, w: fw, round: false, gfx: true, anim: "folder", clickA, clickB, label: "📁 Carpeta · " + label };
+    // dónde caen: un collage arriba de la carpeta, sin salirse del video
+    const n = ims.length, cols = n <= 2 ? n : n <= 4 ? 2 : n <= 9 ? 3 : 4, rows = Math.ceil(n / cols);
+    const top = 0.06, bottom = fy - (fw * ed.W / ed.H) * 0.45 - 0.02, left = 0.06, right = 0.94;
+    const cw = (right - left) / cols, ch = (bottom - top) / rows;
+    const items = ims.map((m, i) => {
+      const r0 = Math.floor(i / cols), c0 = i % cols;
+      let w = cw * 1.05; const hFrac = (w * ed.W / m.ar) / ed.H; if (hFrac > ch * 1.1) w *= (ch * 1.1) / hFrac;
+      const jx = (Math.random() - 0.5) * cw * 0.25, jy = (Math.random() - 0.5) * ch * 0.2;
+      return { id: nid(), clipId: H0.clip.id, start: clickA + 0.05 + i * 0.06, end: clickB - 0.02 - (n - 1 - i) * 0.035, key: m.key,
+        x: +(left + cw * (c0 + 0.5) + jx).toFixed(3), y: +(top + ch * (r0 + 0.5) + jy).toFixed(3), w: +Math.min(w, 0.6).toFixed(3),
+        rot: Math.round((Math.random() - 0.5) * 22), frame: "white", round: false, anim: "burst", ox: fx, oy: fy, label: "📁 Sale de la carpeta" };
+    });
+    ed.images.push(folder, ...items); ed.dirty = true;
+    checkpoint(); renderAll(); selectItem("images", folder.id); drawEditor();
+    notify(`📁 ¡Listo! Dale ▶ para ver cómo salen ${items.length} cosas de tu carpeta y vuelven a entrar. Cada una se puede mover o cambiar en su tarjeta.`);
   };
   let carEvery = 3;
   document.querySelectorAll("#carEvery button").forEach((b) => b.addEventListener("click", () => { carEvery = +b.dataset.v; document.querySelectorAll("#carEvery button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); }));
