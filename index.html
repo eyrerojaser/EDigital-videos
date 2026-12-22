@@ -6718,7 +6718,13 @@ window.EDV_openClass = (() => {
       const behindChk = h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!it.behind, onchange: (e) => { checkpoint(); it.behind = e.target.checked; if (it.behind) { it.box = false; if (it.size < 14) it.size = 24; ensureBehind(); } ed.dirty = true; checkpoint(); renderAll(); drawEditor(); } }), " 🧍 Detrás de mí (cuando sales en cámara)");
       list.append(itemCard("texts", it, (it.text.split("\n")[0] || "Texto").slice(0, 30),
         [ta, fontPick(it), rangeRow("Tamaño", 3, it.behind ? 45 : 16, 0.5, it.size, "", (v) => (it.size = v)), sw, behindChk, ...(it.behind ? [] : [box]), rotRow(it), animRow(it),
-         h("button", { class: "btn sm", title: "Una frase nueva justo después de esta, con el mismo estilo", onclick: (e) => { e.stopPropagation(); nextPhrase(it); } }, "＋ Otra frase después")]));
+         h("div", { class: "btn-row", style: "margin:0;gap:6px" },
+           h("button", { class: "btn sm", title: "Una frase nueva justo después de esta, con el mismo estilo", onclick: (e) => { e.stopPropagation(); nextPhrase(it); } }, "＋ Otra frase después"),
+           ed.texts.length > 1 ? h("button", { class: "btn sm", title: "Copia el tamaño, la letra, el color y el lugar de este texto a todos los demás", onclick: (e) => {
+             e.stopPropagation(); checkpoint(); let n = 0;
+             for (const o of ed.texts) if (o !== it && !!o.behind === !!it.behind) { for (const k of ["x", "y", "size", "color", "box", "font", "anim", "rot"]) { if (it[k] === undefined) delete o[k]; else o[k] = it[k]; } n++; }
+             ed.dirty = true; checkpoint(); renderAll(); drawEditor(); notify(n ? `🔁 Listo: ${n} texto${n === 1 ? "" : "s"} con el mismo tamaño, letra, color y lugar.` : "No hay otros textos de este tipo.");
+           } }, "🔁 Igual en todos") : null)]));
     }
   }
   // ✨ Zoom automático: se mira el video cuadro por cuadro (en chiquito) y donde algo cambia
