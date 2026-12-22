@@ -3734,7 +3734,9 @@ window.EDV_openClass = (() => {
         prCtl.append(el);
       }
       prBox.addEventListener("wheel", (e) => { e.preventDefault(); prompter.off = Math.max(0, prompter.off + e.deltaY / 300); prPlace(); sendPrompter(); }, { passive: false });
-      d.body.append(prBox, camBox, bar, msg, scenesRow, posRow, camBtn, bigBtn);
+      const moveTip = mk("div", "", "✥ Para moverla: aprieta la barra de arriba (donde dice la dirección) y arrastra. Si estorba, ciérrala con ✕: la grabación sigue.");
+      moveTip.style.cssText = "font-size:11px;opacity:.75;text-align:center;padding:4px 8px;line-height:1.3";
+      d.body.append(moveTip, prBox, camBox, bar, msg, scenesRow, posRow, camBtn, bigBtn);
       bigBtn.onclick = () => setCamFull(scene.mode !== "full");
       camBtn.onclick = () => {
         pipShowCam = !pipShowCam; updatePip();
