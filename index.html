@@ -187,6 +187,7 @@ button, select { font: inherit; color: inherit; }
 .btn:disabled { opacity: .45; cursor: not-allowed; }
 .btn svg { width: 16px; height: 16px; flex: none; }
 .btn.rec { background: var(--rec); border-color: var(--rec); color: #fff; }
+.btn.rec.needs-src { opacity: .88; }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 
 /* Resultado */
@@ -3979,6 +3980,8 @@ window.EDV_openClass = (() => {
 
   $("btnRecord").onclick = () => {
     if (status === "countdown") { cancelCountdown(); return; }
+    // sin pantalla y sin cámara no hay nada que grabar: el mismo botón te deja elegir la pantalla
+    if (!canRecord()) { notify("Elige qué vas a grabar: una pestaña, una ventana o tu pantalla completa. Después toca «Grabar» otra vez."); pickScreen(); return; }
     openFloating(); // se abre con el mismo clic, antes de la cuenta regresiva
     beginCountdown();
   };
@@ -8196,7 +8199,9 @@ window.EDV_openClass = (() => {
     $("btnEdit").textContent = ed.clips.length ? "＋ Añadir a la edición" : "✂ Editar video";
 
     $("btnRecord").hidden = active || status === "stopping";
-    $("btnRecord").disabled = !canRecord() && status !== "countdown";
+    $("btnRecord").disabled = false; // si no hay nada que grabar, al tocarlo te deja elegir la pantalla
+    $("btnRecord").classList.toggle("needs-src", !canRecord() && status !== "countdown");
+    $("btnRecord").title = canRecord() ? "" : "Primero elige una pantalla (o enciende tu cámara)";
     $("btnRecordLabel").textContent = status === "countdown" ? "Cancelar" : "Grabar";
     $("btnPause").hidden = !active;
     $("btnStop").hidden = !active;
