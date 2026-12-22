@@ -273,13 +273,13 @@ input[type="text"] { width: 100%; padding: 7px 9px; border-radius: 8px; border: 
 .mk-cats button { border: 1px solid var(--line); background: var(--soft); border-radius: 999px; padding: 6px 12px; font: inherit; font-size: .85rem; cursor: pointer; color: inherit; }
 .mk-cats button[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
 .mk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
-.mk-card { position: relative; border-radius: 14px; overflow: hidden; border: 2px solid transparent; cursor: pointer; background: #f3e9ec; padding: 0; box-shadow: 0 4px 14px rgba(0,0,0,.08); }
+.mk-card { position: relative; border-radius: 14px; overflow: hidden; border: 2px solid transparent; cursor: pointer; background: repeating-conic-gradient(#efe8ea 0 25%, #fff 0 50%) 0 0 / 16px 16px; padding: 0; box-shadow: 0 4px 14px rgba(0,0,0,.08); }
 .mk-card[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px #fff inset, 0 6px 18px rgba(201,67,126,.25); }
 .mk-card img { display: block; width: 100%; height: auto; }
 .mk-card .nm { position: absolute; left: 8px; bottom: 8px; background: rgba(255,255,255,.9); border-radius: 999px; padding: 2px 9px; font-size: .74rem; font-weight: 600; color: #3A2530; }
 .mk-card .fav { position: absolute; right: 8px; top: 8px; width: 30px; height: 30px; border-radius: 50%; background: rgba(255,255,255,.92); display: flex; align-items: center; justify-content: center; font-size: 1rem; color: var(--accent); border: 0; cursor: pointer; }
 .mk-side { display: flex; flex-direction: column; gap: 10px; position: sticky; top: 12px; }
-#mkCanvas { width: 100%; height: auto; max-height: 52vh; object-fit: contain; border-radius: 12px; background: #f3e9ec; box-shadow: 0 10px 28px rgba(0,0,0,.14); touch-action: none; }
+#mkCanvas { width: 100%; height: auto; max-height: 52vh; object-fit: contain; border-radius: 12px; background: repeating-conic-gradient(#efe8ea 0 25%, #fff 0 50%) 0 0 / 18px 18px; box-shadow: 0 10px 28px rgba(0,0,0,.14); touch-action: none; }
 .mk-bgs { display: flex; gap: 6px; flex-wrap: wrap; }
 .mk-bgs button { width: 40px; height: 40px; border-radius: 10px; border: 2px solid var(--line); cursor: pointer; background-size: cover; }
 .mk-bgs button[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px #fff inset; }
@@ -1017,7 +1017,7 @@ kbd { font: 500 .8em var(--mono); border: 1px solid var(--line); border-bottom-w
     </dialog>
   </section>
   <section class="view-page" id="mkView" data-v="mockups">
-    <div class="vp-head"><h1>Mockups</h1><p>Pon tu foto o tu video dentro de una laptop, un teléfono, un libro o tu propia escena, con tu estilo. Sin Canva.</p></div>
+    <div class="vp-head"><h1>Mockups</h1><p>Pon tu foto o tu video dentro de una laptop, un teléfono, un libro o tu propia escena. Descárgalo sin fondo (transparente) para ponerlo sobre tu propia foto, o ponle tu foto de fondo aquí mismo.</p></div>
     <div class="mk-wrap">
       <div class="vp-card">
         <div class="mk-cats" id="mkCats">
@@ -1039,16 +1039,19 @@ kbd { font: 500 .8em var(--mono); border: 1px solid var(--line); border-bottom-w
           <label class="btn sm" for="mkVid" style="cursor:pointer">🎬 Poner video</label><input type="file" id="mkVid" accept="video/*" hidden>
           <button class="btn sm" id="mkFromApp">📂 De mis videos</button>
         </div>
-        <label class="range-row">Tamaño <input type="range" id="mkZoom" min="100" max="250" step="5" value="100"><output id="mkZoomOut">100%</output></label>
+        <label class="range-row">Tamaño de tu foto <input type="range" id="mkZoom" min="100" max="250" step="5" value="100"><output id="mkZoomOut">100%</output></label>
         <label class="range-row">Mover <input type="range" id="mkPan" min="0" max="100" step="1" value="50"><output id="mkPanOut">centro</output></label>
         <div id="mkDrawnOpts">
+          <label class="range-row">Tamaño del mockup <input type="range" id="mkScale" min="40" max="160" step="2" value="100"><output id="mkScaleOut">100%</output></label>
+          <p class="tip" style="margin:0 0 6px">✥ Arrastra el mockup en la vista para moverlo. <button class="icon-btn" id="mkCenter">Centrar</button></p>
           <label class="range-row">Luz <input type="range" id="mkLight" min="80" max="120" step="2" value="100"><output id="mkLightOut">100%</output></label>
           <span class="row-head">Formato</span>
           <div class="seg" id="mkFmt" style="margin-bottom:8px"><button data-v="45" aria-pressed="true">4:5 post</button><button data-v="11">1:1</button><button data-v="916">9:16 historia</button><button data-v="169">16:9</button></div>
           <span class="row-head">Fondo</span>
           <div class="mk-bgs" id="mkBgs"></div>
-          <span class="row-head" style="margin-top:8px;display:block">Decoración</span>
-          <div class="btn-row" style="margin:0;gap:10px"><label class="check"><input type="checkbox" id="mkFlores" checked> 🌸 Peonías</label><label class="check"><input type="checkbox" id="mkVela" checked> 🕯 Vela</label><label class="check"><input type="checkbox" id="mkTaza" checked> ☕ Taza dorada</label></div>
+          <input type="file" id="mkBgFile" accept="image/*" hidden>
+          <details style="margin-top:8px"><summary style="cursor:pointer;font-size:.85rem">Decoración (opcional)</summary>
+          <div class="btn-row" style="margin:6px 0 0;gap:10px"><label class="check"><input type="checkbox" id="mkFlores"> 🌸 Peonías</label><label class="check"><input type="checkbox" id="mkVela"> 🕯 Vela</label><label class="check"><input type="checkbox" id="mkTaza"> ☕ Taza dorada</label></div></details>
         </div>
         <div class="btn-row" style="margin:4px 0 0"><button class="btn primary" id="mkDlImg">⬇ Descargar foto</button><button class="btn" id="mkDlVid" disabled>⬇ Descargar video</button><button class="btn sm" id="mkToCz" title="Pone esta imagen en una lámina de tu carrusel">🖼 Al carrusel</button></div>
         <p class="tip" id="mkTip" style="margin:0">Elige un mockup, pon tu foto o tu video y descárgalo. El video se crea mientras se reproduce (tarda lo que dura, máximo 60 segundos).</p>
@@ -9127,6 +9130,7 @@ window.EDV_openClass = (() => {
   // Los mockups se dibujan aquí (sin fotos de nadie). Tus escenas propias se guardan en esta computadora con sus 4 esquinas.
   const MK_FMT = { "45": [1080, 1350], "11": [1080, 1080], "916": [1080, 1920], "169": [1920, 1080] };
   const MK_BGS = [
+    ["none", "Sin fondo (transparente)", "repeating-conic-gradient(#e9e2e4 0 25%,#fff 0 50%) 0 0/14px 14px"], ["photo", "Mi foto de fondo", "linear-gradient(135deg,#fff,#eee)"],
     ["marmol", "Mármol blanco", "linear-gradient(135deg,#fbf8f5,#ece4df)"], ["rosa", "Seda rosa", "linear-gradient(135deg,#f9dfe7,#f3c9d6)"],
     ["crema", "Crema", "linear-gradient(135deg,#f8f1e7,#efe3d2)"], ["oro", "Mármol dorado", "linear-gradient(135deg,#fbf6ef,#e7d3b0)"],
     ["brillo", "Brillo dorado", "radial-gradient(circle,#f3dca8,#c9a066)"], ["floral", "Floral", "radial-gradient(circle at 30% 30%,#f7c6d4 0 18%,#fbeff3 19%)"],
@@ -9137,12 +9141,14 @@ window.EDV_openClass = (() => {
     { id: "book", n: "Libro / planner", cat: "papel" }, { id: "journal", n: "Journal abierto", cat: "papel" }, { id: "cal", n: "Calendario de escritorio", cat: "papel" },
     { id: "marks", n: "Separadores", cat: "papel" },
   ];
-  const mk = { id: "laptop", fmt: "45", bg: "rosa", cat: "todo", zoom: 1, pan: 0.5, light: 1, img: null, vid: null, scenes: [], favs: new Set(), mark: null, raf: 0, recording: false, loaded: false };
-  try { const o = JSON.parse(localStorage.getItem("edigital-mk") || "{}"); Object.assign(mk, { id: o.id || mk.id, fmt: o.fmt || mk.fmt, bg: o.bg || mk.bg }); mk.favs = new Set(o.favs || []); } catch {}
-  const mkSavePrefs = () => { try { localStorage.setItem("edigital-mk", JSON.stringify({ id: mk.id, fmt: mk.fmt, bg: mk.bg, favs: [...mk.favs] })); } catch {} };
+  const mk = { id: "laptop", fmt: "45", bg: "none", sc: 1, ox: 0, oy: 0, bgImg: null, cat: "todo", zoom: 1, pan: 0.5, light: 1, img: null, vid: null, scenes: [], favs: new Set(), mark: null, raf: 0, recording: false, loaded: false };
+  try { const o = JSON.parse(localStorage.getItem("edigital-mk") || "{}"); Object.assign(mk, { id: o.id || mk.id, fmt: o.fmt || mk.fmt, bg: o.v2 ? o.bg || mk.bg : "none" }); if (mk.bg === "photo") mk.bg = "none"; mk.favs = new Set(o.favs || []); } catch {}
+  const mkSavePrefs = () => { try { localStorage.setItem("edigital-mk", JSON.stringify({ v2: 1, id: mk.id, fmt: mk.fmt, bg: mk.bg, favs: [...mk.favs] })); } catch {} };
   const mkRng = (seed) => () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   // --- fondos
   function mkBg(c, W, H, bg, tableY) {
+    if (bg === "none") return; // transparente: para ponerlo sobre tu propia foto o video
+    if (bg === "photo") { if (mk.bgImg) { const im = mk.bgImg, k = Math.max(W / im.naturalWidth, H / im.naturalHeight), sw = W / k, sh = H / k; c.drawImage(im, (im.naturalWidth - sw) / 2, (im.naturalHeight - sh) / 2, sw, sh, 0, 0, W, H); } else { c.fillStyle = "#F4ECEE"; c.fillRect(0, 0, W, H); } return; }
     const R = mkRng(7);
     const base = { marmol: ["#FBF8F5", "#EFE7E2"], rosa: ["#F9E3EA", "#F1CBD7"], crema: ["#F9F2E8", "#EEE1CE"], oro: ["#FBF7F0", "#EBDDC6"], brillo: ["#F1DDB6", "#D8B67E"], floral: ["#FCEFF3", "#F6DCE5"] }[bg] || ["#FBF8F5", "#EFE7E2"];
     let g = c.createLinearGradient(0, 0, 0, tableY); g.addColorStop(0, base[0]); g.addColorStop(1, base[1]); c.fillStyle = g; c.fillRect(0, 0, W, tableY);
@@ -9352,6 +9358,8 @@ window.EDV_openClass = (() => {
     mkBg(c, W, H, mk.bg, tableY);
     if ($("mkFlores").checked) mkFlowers(c, W * (W > H ? 0.15 : 0.1), tableY + 24 * S, S * 1.3);
     c.filter = "none";
+    // tu mockup se puede mover (arrastrándolo) y agrandar
+    c.save(); c.translate(W / 2 + mk.ox * W, tableY + mk.oy * H); c.scale(mk.sc, mk.sc); c.translate(-W / 2, -tableY);
     const D = mkDevice(c, id, W, H, tableY, S);
     D.quads.forEach((q, i) => {
       if (D.tile) mkPutContent(c, q, src, { panX: [0.1, 0.5, 0.9][i] ?? 0.5, r: 6 * S });
@@ -9362,6 +9370,7 @@ window.EDV_openClass = (() => {
     if (D.spread) { const [x, y, jh] = D.crease, g = c.createLinearGradient(x - 40 * S, 0, x + 40 * S, 0); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(0.5, "rgba(60,40,45,.28)"); g.addColorStop(1, "rgba(0,0,0,0)"); c.fillStyle = g; c.fillRect(x - 40 * S, y, 80 * S, jh + 10 * S); }
     if (D.cover) { const q = D.quads[0], g = c.createLinearGradient(q[0][0], 0, q[0][0] + 40 * S, 0); g.addColorStop(0, "rgba(0,0,0,.25)"); g.addColorStop(1, "rgba(0,0,0,0)"); c.fillStyle = g; c.fillRect(q[0][0], q[0][1], 40 * S, q[3][1] - q[0][1]); }
     for (const P of D.phones || []) { const [ix, iy, iw, ih] = P.island; c.fillStyle = "#0B0A0B"; roundRect(c, ix - iw / 2, iy, iw, ih, ih / 2); c.fill(); }
+    c.restore();
     c.filter = mk.light !== 1 ? `brightness(${mk.light})` : "none";
     if ($("mkVela").checked) mkCandle(c, W * (W > H ? 0.88 : 0.9), tableY + 34 * S, S * 1.15, t);
     if ($("mkTaza").checked) mkMug(c, W * (W > H ? 0.8 : 0.78), tableY + (W > H ? 120 : 170) * S, S * 1.15);
@@ -9404,7 +9413,7 @@ window.EDV_openClass = (() => {
   function mkRenderSide() {
     document.querySelectorAll("#mkCats button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === mk.cat)));
     document.querySelectorAll("#mkFmt button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === mk.fmt)));
-    const bb = $("mkBgs"); if (!bb.childElementCount) MK_BGS.forEach(([v, n, css]) => bb.append(h("button", { "data-v": v, title: n, "aria-label": n, style: `background:${css}`, onclick: () => { mk.bg = v; mkSavePrefs(); mkRenderSide(); mkRenderGrid(); mkDraw(0); } })));
+    const bb = $("mkBgs"); if (!bb.childElementCount) MK_BGS.forEach(([v, n, css]) => bb.append(h("button", { "data-v": v, title: n, "aria-label": n, style: `background:${css}`, onclick: () => { if (v === "photo") { $("mkBgFile").click(); return; } mk.bg = v; mkSavePrefs(); mkRenderSide(); mkRenderGrid(); mkDraw(0); } }, v === "photo" ? "🖼" : "")));
     bb.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === mk.bg)));
     const own = !!mk.scenes.find((x) => x.id === mk.id); $("mkDrawnOpts").hidden = own;
     $("mkDlVid").disabled = !mk.vid || mk.recording;
@@ -9454,6 +9463,14 @@ window.EDV_openClass = (() => {
   }
   $("mkVid").onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) mkSetVideo(f); };
   $("mkFromApp").onclick = async () => { const f = await pickAppVideo("📂 Video para tu mockup"); if (f) mkSetVideo(f); };
+  $("mkBgFile").onchange = async (e) => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; const img = new Image(); img.src = URL.createObjectURL(f); try { await img.decode(); } catch { notify("No se pudo abrir esa foto."); return; } mk.bgImg = img; mk.bg = "photo"; mkRenderSide(); mkRenderGrid(); mkDraw(0); notify("🖼 Tu foto quedó de fondo. Arrastra el mockup y usa «Tamaño del mockup» para acomodarlo."); };
+  $("mkScale").addEventListener("input", () => { mk.sc = +$("mkScale").value / 100; $("mkScaleOut").textContent = $("mkScale").value + "%"; mkDraw(0); });
+  $("mkCenter").onclick = () => { mk.ox = mk.oy = 0; mkDraw(0); };
+  // mover el mockup arrastrándolo (cuando no estás marcando esquinas)
+  let mkDragP = null;
+  $("mkCanvas").addEventListener("pointerdown", (e) => { if (mk.mark || mk.scenes.find((x) => x.id === mk.id)) return; const r = $("mkCanvas").getBoundingClientRect(); mkDragP = { x: e.clientX, y: e.clientY, ox: mk.ox, oy: mk.oy, w: r.width, h: r.height }; $("mkCanvas").setPointerCapture(e.pointerId); });
+  $("mkCanvas").addEventListener("pointermove", (e) => { if (!mkDragP) return; mk.ox = mkDragP.ox + (e.clientX - mkDragP.x) / mkDragP.w; mk.oy = mkDragP.oy + (e.clientY - mkDragP.y) / mkDragP.h; mkDraw(0); });
+  $("mkCanvas").addEventListener("pointerup", () => { mkDragP = null; });
   $("mkZoom").addEventListener("input", () => { mk.zoom = +$("mkZoom").value / 100; $("mkZoomOut").textContent = $("mkZoom").value + "%"; mkDraw(0); });
   $("mkPan").addEventListener("input", () => { mk.pan = +$("mkPan").value / 100; $("mkPanOut").textContent = mk.pan < 0.4 ? "izquierda" : mk.pan > 0.6 ? "derecha" : "centro"; mkDraw(0); });
   $("mkLight").addEventListener("input", () => { mk.light = +$("mkLight").value / 100; $("mkLightOut").textContent = $("mkLight").value + "%"; mkDraw(0); });
@@ -9468,6 +9485,7 @@ window.EDV_openClass = (() => {
   $("mkDlVid").onclick = async () => {
     const v = mk.vid; if (!v || mk.recording) return;
     const mime = pickMime(); if (!mime) { notify("Este navegador no puede crear videos."); return; }
+    if (mk.bg === "none") { mk.bg = "crema"; mkRenderSide(); notify("Un video no puede ser transparente: le puse fondo crema. Cámbialo o pon 🖼 tu foto de fondo si quieres otro."); }
     mk.recording = true; mkRenderSide(); const btn = $("mkDlVid"); btn.textContent = "⏺ Creando… 0 s";
     const cv = $("mkCanvas"), stream = cv.captureStream(30);
     try { if (!v._ac) { const ac = new AudioContext(), srcN = ac.createMediaElementSource(v), dst = ac.createMediaStreamDestination(); srcN.connect(dst); v._ac = { ac, dst }; } v._ac.ac.resume(); v._ac.dst.stream.getAudioTracks().forEach((t) => stream.addTrack(t)); v.muted = false; } catch {}
