@@ -9342,7 +9342,7 @@ window.EDV_openClass = (() => {
   function mkPlaceholder(w, hh) {
     const cv = mkPlaceholder.cv || (mkPlaceholder.cv = document.createElement("canvas")); cv.width = 400; cv.height = 300; const c = cv.getContext("2d");
     const g = c.createLinearGradient(0, 0, 400, 300); g.addColorStop(0, "#FBE3EC"); g.addColorStop(1, "#F2C4D4"); c.fillStyle = g; c.fillRect(0, 0, 400, 300);
-    c.fillStyle = "rgba(201,67,126,.75)"; c.font = "600 26px 'IBM Plex Sans', sans-serif"; c.textAlign = "center"; c.fillText("Tu foto o video aquí", 200, 160);
+    c.fillStyle = "rgba(201,67,126,.6)"; c.font = "600 26px 'IBM Plex Sans', sans-serif"; c.textAlign = "center"; c.fillText("Tu foto o video", 200, 160);
     return { el: cv, w: 400, h: 300 };
   }
   function homography(src, dst) { // 4 puntos → matriz 3×3
@@ -9388,7 +9388,8 @@ window.EDV_openClass = (() => {
   const mkGloss = (c, q) => { c.save(); c.beginPath(); c.moveTo(q[0][0], q[0][1]); for (const p of q.slice(1)) c.lineTo(p[0], p[1]); c.closePath(); c.clip(); const g = c.createLinearGradient(q[0][0], q[0][1], q[2][0], q[2][1]); g.addColorStop(0, "rgba(255,255,255,.16)"); g.addColorStop(0.45, "rgba(255,255,255,0)"); c.fillStyle = g; c.fill(); c.restore(); };
   // --- dibuja un mockup completo
   function mkRender(c, W, H, id, t, small) {
-    const sc = mk.scenes.find((x) => x.id === id), src = mkSrc() || mkPlaceholder();
+    // en la galería (miniaturas) va la pantalla vacía; tu foto o video solo sale en el mockup que elegiste
+    const sc = mk.scenes.find((x) => x.id === id), src = (!small && mkSrc()) || mkPlaceholder();
     c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H);
     if (sc) {
       if (sc.img) c.drawImage(sc.img, 0, 0, W, H);
