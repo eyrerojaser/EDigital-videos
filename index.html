@@ -9396,13 +9396,16 @@ window.EDV_openClass = (() => {
       if (q.length === 4) { mkPutContent(c, q, src); mkGloss(c, q); }
       c.restore(); return;
     }
-    const S = Math.min(W, H) / 1080, tableY = H * (H > W * 1.4 ? 0.62 : W > H ? 0.72 : 0.7);
+    const S = Math.min(W, H) / 1080, bare = mk.bg === "none" || mk.bg === "photo";
+    // sin fondo: el mockup va centrado y más grande; con fondo dibujado: apoyado en la mesa
+    const tableY = H * (bare ? (H > W * 1.4 ? 0.6 : W > H ? 0.74 : 0.66) : (H > W * 1.4 ? 0.62 : W > H ? 0.72 : 0.7));
     c.filter = mk.light !== 1 ? `brightness(${mk.light})` : "none";
     mkBg(c, W, H, mk.bg, tableY);
     if ($("mkFlores").checked) mkFlowers(c, W * (W > H ? 0.15 : 0.1), tableY + 24 * S, S * 1.3);
     c.filter = "none";
     // tu mockup se puede mover (arrastrándolo) y agrandar
-    c.save(); c.translate(W / 2 + mk.ox * W, tableY + mk.oy * H); c.scale(mk.sc, mk.sc); c.translate(-W / 2, -tableY);
+    const sc0 = mk.sc * (bare ? (id === "combo" || id === "marks" || id === "journal" ? 1.05 : 1.22) : 1);
+    c.save(); c.translate(W / 2 + mk.ox * W, tableY + mk.oy * H); c.scale(sc0, sc0); c.translate(-W / 2, -tableY);
     const D = mkDevice(c, id, W, H, tableY, S);
     D.quads.forEach((q, i) => {
       if (D.tile) mkPutContent(c, q, src, { panX: [0.1, 0.5, 0.9][i] ?? 0.5, r: 6 * S });
@@ -9446,7 +9449,7 @@ window.EDV_openClass = (() => {
         if (m.scene && m.scene.img) { H = Math.round(360 * m.scene.img.naturalHeight / m.scene.img.naturalWidth); }
         tc.width = W; tc.height = H; mkRender(tc.getContext("2d"), W, H, m.id, 0, true);
         const card = h("button", { class: "mk-card", "aria-pressed": String(m.id === mk.id), title: m.n, onclick: () => { mk.id = m.id; mkSavePrefs(); mkRenderSide(); mkRenderGrid(); mkDraw(0); } },
-          h("img", { src: tc.toDataURL("image/jpeg", 0.8), alt: m.n }), h("span", { class: "nm" }, m.n),
+          h("img", { src: tc.toDataURL(m.scene || (mk.bg !== "none") ? "image/jpeg" : "image/png", 0.8), alt: m.n }), h("span", { class: "nm" }, m.n),
           h("span", { class: "fav", role: "button", "aria-label": "Favorito", onclick: (e) => { e.stopPropagation(); mk.favs.has(m.id) ? mk.favs.delete(m.id) : mk.favs.add(m.id); mkSavePrefs(); mkRenderGrid(); } }, mk.favs.has(m.id) ? "♥" : "♡"));
         if (m.scene) card.append(h("span", { class: "fav", style: "right:44px", role: "button", title: "Borrar esta escena", onclick: async (e) => { e.stopPropagation(); if (!confirm("¿Borrar esta escena tuya?")) return; await mkSceneDel(m.id); if (mk.id === m.id) mk.id = "laptop"; mkRenderGrid(); mkRenderSide(); mkDraw(0); } }, "🗑"));
         g.append(card);
