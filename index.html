@@ -265,6 +265,20 @@ input[type="text"] { width: 100%; padding: 7px 9px; border-radius: 8px; border: 
 /* Ventana del código QR */
 .phone-dlg { border: 0; border-radius: 16px; padding: 18px 20px; width: min(560px, calc(100vw - 32px)); background: var(--panel); color: var(--ink); box-shadow: 0 20px 60px rgba(0,0,0,.35); }
 .phone-dlg::backdrop { background: rgba(20,16,19,.55); }
+.batch-opts { display: flex; flex-direction: column; gap: 12px; max-height: min(70vh, 640px); overflow: auto; padding-right: 4px; }
+.batch-opts .seg3 { display: flex; gap: 6px; flex-wrap: wrap; }
+.batch-opts .seg3 button { flex: 1 1 120px; border: 1px solid var(--line); background: var(--soft); border-radius: 12px; padding: 8px; font: inherit; font-size: .85rem; cursor: pointer; color: inherit; }
+.batch-opts .seg3 button[aria-pressed="true"] { border-color: var(--accent); background: #fff; box-shadow: 0 0 0 1px var(--accent) inset; font-weight: 700; }
+.batch-opts .checks { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; }
+@media (max-width: 600px) { .batch-opts .checks { grid-template-columns: 1fr; } }
+.batch-files { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; }
+.batch-files span { background: var(--soft); border-radius: 8px; padding: 4px 8px; display: flex; justify-content: space-between; gap: 8px; }
+#batchPanel { position: fixed; right: 16px; bottom: 16px; z-index: 60; width: min(360px, calc(100vw - 32px)); background: var(--panel); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 14px 40px rgba(0,0,0,.25); padding: 14px; display: flex; flex-direction: column; gap: 8px; max-height: 70vh; overflow: auto; }
+#batchPanel h4 { margin: 0; font: 700 1rem var(--display); }
+#batchPanel ol { margin: 0; padding-left: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+#batchPanel li { display: flex; gap: 8px; align-items: center; font-size: .85rem; background: var(--soft); border-radius: 10px; padding: 6px 8px; }
+#batchPanel li .bn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#batchPanel li small { color: var(--muted); display: block; }
 /* Mis proyectos */
 .proj-dlg { width: min(720px, calc(100vw - 32px)); }
 .proj-list { display: grid; gap: 10px; max-height: min(62vh, 560px); overflow: auto; padding: 2px; }
@@ -802,6 +816,7 @@ kbd { font: 500 .8em var(--mono); border: 1px solid var(--line); border-bottom-w
         <h3>⚡ Acceso rápido</h3>
         <div class="quick">
           <label for="openFile"><span class="q-ic">📤</span>Subir video</label>
+          <button data-batch="1"><span class="q-ic">🪄</span>Editar varios solos</button>
           <button data-quick="phone"><span class="q-ic">📱</span>Conectar teléfono</button>
           <button data-quick="guion"><span class="q-ic">📜</span>Teleprompter</button>
           <button data-quick="marca"><span class="q-ic">🎨</span>Mi marca</button>
@@ -840,6 +855,7 @@ kbd { font: 500 .8em var(--mono); border: 1px solid var(--line); border-bottom-w
         <button class="btn primary" data-go="proyectos">📂 Abrir un proyecto</button>
         <label class="btn" for="openFile" style="cursor:pointer">📤 Subir un video</label>
         <button class="btn" data-go="grabar">🎥 Grabar uno nuevo</button>
+        <button class="btn magic" data-batch="1">🪄 Editar varios videos solos</button>
       </div>
     </div>
   </section>
@@ -887,6 +903,34 @@ kbd { font: 500 .8em var(--mono); border: 1px solid var(--line); border-bottom-w
       <div class="btn-row"><button class="btn primary" id="cfSave">🗓 Guardar en mi calendario</button></div>
     </div>
   </dialog>
+  <dialog id="batchDlg" class="phone-dlg" aria-labelledby="batchTitle">
+    <div class="pd-head"><h2 id="batchTitle">🪄 Editor automático</h2><button class="icon-btn" id="batchClose" aria-label="Cerrar">✕</button></div>
+    <div class="batch-opts">
+      <p class="tip" style="margin:0">Sube varios videos y la app los edita <b>uno por uno, sola</b>: les pone tu estilo, la mejora de voz, quita las pausas, agrega zoom y subtítulos, y crea cada video final. Cada uno queda en <b>Mis proyectos</b> por si quieres retocarlo.</p>
+      <div><span class="row-head">1 · Tus videos</span>
+        <label class="btn" for="batchFiles" style="cursor:pointer">📁 Elegir videos</label><input type="file" id="batchFiles" accept="video/*" multiple hidden>
+        <div class="batch-files" id="batchList" style="margin-top:6px"></div></div>
+      <div><span class="row-head">2 · ¿Para dónde son?</span><div class="seg3" id="batchDest">
+        <button data-v="reels" aria-pressed="true">📱 Reels · TikTok<br><small>vertical, pantalla completa</small></button>
+        <button data-v="ig" aria-pressed="false">📷 Instagram<br><small>vertical con marco</small></button>
+        <button data-v="yt" aria-pressed="false">▶️ YouTube<br><small>horizontal</small></button></div></div>
+      <div><span class="row-head">3 · Estilo</span><div class="seg3" id="batchStyle"></div></div>
+      <div><span class="row-head">4 · La magia</span><div class="checks">
+        <label class="check"><input type="checkbox" id="bVoice" checked> 🎙 Voz de estudio</label>
+        <label class="check"><input type="checkbox" id="bSil" checked> ✂ Quitar silencios</label>
+        <label class="check"><input type="checkbox" id="bZoom" checked> 🔍 Zoom automático</label>
+        <label class="check"><input type="checkbox" id="bSubs" checked> 💬 Subtítulos automáticos</label>
+        <label class="check"><input type="checkbox" id="bOutro" checked> 🎬 Cierre con tu marca</label>
+        <label class="check"><input type="checkbox" id="bDl"> ⬇ Descargar cada uno al terminar</label></div>
+        <p class="tip" style="margin:4px 0 0">Los subtítulos se hacen aquí mismo, sin costo. La primera vez se descarga el reconocedor de voz y tarda un poco más.</p></div>
+      <div><span class="row-head">5 · Calendario (opcional)</span>
+        <label class="check"><input type="checkbox" id="bCal"> 🗓 Programar uno por día</label>
+        <div id="bCalRow" style="display:none;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px"><label>Desde<input type="date" id="bCalDate"></label><label>Hora<input type="time" id="bCalTime" value="19:00"></label></div></div>
+      <p class="tip" id="batchTime" style="margin:0"></p>
+      <div class="btn-row" style="margin:0"><button class="btn primary" id="batchGo" disabled>🪄 Editar todos</button></div>
+    </div>
+  </dialog>
+  <div id="batchPanel" hidden></div>
   <section class="view-page" id="configView" data-v="config">
     <div class="vp-head"><h1>Mi marca y ajustes</h1><p>Tu logo, tu pantalla de inicio y cómo quieres que funcione la app.</p></div>
     <div class="two-col">
@@ -1232,6 +1276,7 @@ kbd { font: 500 .8em var(--mono); border: 1px solid var(--line); border-bottom-w
       <label class="check"><input type="checkbox" id="autoEdit" checked> Abrir el editor apenas detengo la grabación</label>
       <button class="btn primary" id="btnProjects" style="display:block;width:100%;margin:10px 0 8px">📂 Mis proyectos (seguir editando)</button>
       <label class="btn" for="openFile" style="cursor:pointer;text-align:center">✂ Editar un video que ya tienes</label>
+      <button class="btn magic" data-batch="1" style="display:block;width:100%;margin-top:8px">🪄 Editar varios videos solos</button>
       <input type="file" id="openFile" accept="video/mp4,video/webm,video/quicktime,video/*" multiple hidden>
     </div>
   </aside>
@@ -8372,6 +8417,107 @@ window.EDV_openClass = (() => {
   try { $("cfgName").value = localStorage.getItem("edigital-nombre") || ""; } catch {}
   $("cfgName").addEventListener("input", () => { try { localStorage.setItem("edigital-nombre", $("cfgName").value.trim()); } catch {} });
   function myName() { const n = ($("cfgName").value || $("clName").value || "").trim(); return n.split(/\s+/)[0] || ""; }
+  // ---------- 🪄 Editor automático: varios videos, uno por uno ----------
+  // Usa las mismas herramientas del editor (estilo, voz, silencios, zoom, subtítulos, cierre) y crea cada video final.
+  // Todo pasa en esta computadora, sin costo. Crear cada video tarda lo mismo que dura, porque se graba en tiempo real.
+  const batch = { files: [], dest: "reels", style: "", running: false, stop: false, results: [] };
+  function batchDurOf(f) { return new Promise((res) => { const v = document.createElement("video"), u = URL.createObjectURL(f); v.preload = "metadata"; v.onloadedmetadata = () => { res(v.duration || 0); URL.revokeObjectURL(u); }; v.onerror = () => { res(0); URL.revokeObjectURL(u); }; v.src = u; }); }
+  async function batchRenderList() {
+    const box = $("batchList"); box.textContent = "";
+    let sum = 0;
+    for (const f of batch.files) {
+      if (f._d == null) f._d = await batchDurOf(f);
+      sum += f._d;
+      box.append(h("span", {}, h("b", { style: "overflow:hidden;text-overflow:ellipsis;white-space:nowrap" }, f.name), h("small", {}, fmtT(f._d).replace(/\.\d$/, "")), h("button", { class: "icon-btn", title: "Quitar", onclick: () => { batch.files = batch.files.filter((x) => x !== f); batchRenderList(); } }, "✕")));
+    }
+    if (!batch.files.length) box.append(h("small", { style: "color:var(--muted)" }, "Todavía no elegiste videos. Puedes elegir varios a la vez (Ctrl + clic)."));
+    $("batchGo").disabled = !batch.files.length || batch.running;
+    $("batchGo").textContent = batch.files.length ? `🪄 Editar ${batch.files.length === 1 ? "este video" : "los " + batch.files.length + " videos"}` : "🪄 Editar todos";
+    const mins = Math.ceil((sum * 1.15 + batch.files.length * ($("bSubs").checked ? 40 : 10)) / 60);
+    $("batchTime").textContent = batch.files.length ? `⏱ Tardará unos ${mins} minuto${mins === 1 ? "" : "s"}. Deja esta pestaña abierta y a la vista mientras trabaja (si la minimizas, el navegador la pone en pausa).` : "";
+  }
+  function batchOpen() {
+    if (ed.exporting || batch.running) { if (batch.running) notify("El editor automático ya está trabajando. Mira el cuadro de abajo a la derecha."); return; }
+    const sb = $("batchStyle"); sb.textContent = "";
+    for (const S of [{ id: "", name: "Sin estilo", hint: "Como está" }, ...STYLES]) sb.append(h("button", { "aria-pressed": String(batch.style === S.id), onclick: (e) => { const me = e.currentTarget; batch.style = S.id; sb.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === me))); } },
+      S.sw ? h("span", { style: `display:block;height:14px;border-radius:6px;margin-bottom:4px;background:${S.sw}` }) : null, S.name, h("br"), h("small", {}, S.hint || "")));
+    const t = new Date(Date.now() + 864e5); $("bCalDate").value = ymd(t);
+    batchRenderList(); $("batchDlg").showModal();
+  }
+  document.querySelectorAll("[data-batch]").forEach((b) => b.addEventListener("click", batchOpen));
+  $("batchClose").onclick = () => $("batchDlg").close();
+  $("batchFiles").onchange = (e) => { batch.files.push(...[...e.target.files].filter((f) => /^video\//.test(f.type) || /\.(mp4|mov|webm|m4v)$/i.test(f.name))); e.target.value = ""; batchRenderList(); };
+  document.querySelectorAll("#batchDest button").forEach((b) => b.addEventListener("click", () => { batch.dest = b.dataset.v; document.querySelectorAll("#batchDest button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); }));
+  $("bCal").onchange = () => { $("bCalRow").style.display = $("bCal").checked ? "grid" : "none"; };
+  $("bSubs").onchange = () => batchRenderList();
+  function batchPaint() {
+    const P = $("batchPanel"); P.hidden = false; P.textContent = "";
+    const done = batch.results.filter((r) => r.blob).length;
+    P.append(...[h("h4", {}, batch.running ? `🪄 Editando ${Math.min(batch.idx + 1, batch.files.length)} de ${batch.files.length}…` : `✅ Listo: ${done} video${done === 1 ? "" : "s"}`),
+      batch.running ? h("p", { class: "tip", style: "margin:0" }, "Deja esta pestaña a la vista. Puedes mirar cómo trabaja en el editor.") : null,
+      h("ol", {}, ...batch.files.map((f, i) => { const r = batch.results[i] || {};
+        return h("li", {}, h("span", {}, r.blob ? "✅" : r.err ? "⚠️" : i === batch.idx && batch.running ? "⏳" : "•"),
+          h("span", { class: "bn" }, f.name, h("small", {}, r.err ? r.err : r.blob ? `${fmtT(r.dur).replace(/\.\d$/, "")} · ${(r.blob.size / 1048576).toFixed(1)} MB` : i === batch.idx && batch.running ? batch.step || "" : "en espera")),
+          r.blob ? h("button", { class: "btn sm", onclick: () => anchorSave(r.blob, r.name) }, "⬇") : null); })),
+      h("div", { class: "btn-row", style: "margin:0" },
+        batch.running ? h("button", { class: "btn sm", onclick: () => { batch.stop = true; batch.step = "parando después de este…"; batchPaint(); } }, "⏹ Parar") : null,
+        !batch.running && done > 1 ? h("button", { class: "btn sm primary", onclick: async () => { for (const r of batch.results) if (r.blob) { anchorSave(r.blob, r.name); await sleep(900); } } }, "⬇ Descargar todos") : null,
+        !batch.running && $("bCal").checked && done ? h("button", { class: "btn sm", onclick: () => setView("calendario") }, "🗓 Ver calendario") : null,
+        !batch.running ? h("button", { class: "btn sm", onclick: () => setView("proyectos") }, "📂 Mis proyectos") : null,
+        !batch.running ? h("button", { class: "btn sm", onclick: () => { $("batchPanel").hidden = true; } }, "Cerrar") : null)].filter(Boolean));
+  }
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  async function batchRun() {
+    if (!batch.files.length || batch.running) return;
+    $("batchDlg").close();
+    batch.running = true; batch.stop = false; batch.results = []; batch.idx = 0;
+    const opt = { voice: $("bVoice").checked, sil: $("bSil").checked, zoom: $("bZoom").checked, subs: $("bSubs").checked, outro: $("bOutro").checked, dl: $("bDl").checked, cal: $("bCal").checked, date: $("bCalDate").value, time: $("bCalTime").value || "19:00" };
+    let wake = null; try { wake = await navigator.wakeLock.request("screen"); } catch {}
+    setView("editor");
+    for (let i = 0; i < batch.files.length && !batch.stop; i++) {
+      batch.idx = i; const f = batch.files[i], step = (t) => { batch.step = t; batchPaint(); };
+      try {
+        step("abriendo…");
+        if (ed.clips.length) resetEditor();
+        projNextName = f.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").slice(0, 60);
+        await openEditorWithFiles([f]);
+        if (!ed.clips.length) throw new Error("No se pudo abrir este video.");
+        for (let k = 0; k < 40 && edVideo.readyState < 2; k++) await sleep(150);
+        step("formato y estilo…"); setDest(batch.dest);
+        await sleep(400);
+        const S = STYLES.find((x) => x.id === batch.style); if (S) applyStyle(S);
+        if (batch.dest === "reels" && ed.mframe.kind !== "none") { ed.mframe.kind = "none"; ed.dirty = true; renderAll(); drawEditor(); } // Reels: pantalla completa, sin marco
+        if (opt.voice) { step("🎙 voz de estudio…"); ed.voice = true; ensureEdAudio(); applyVoice(); renderVoice(); }
+        if (opt.sil) { step("✂ quitando silencios…"); try { await $("silDo").onclick(); } catch {} }
+        if (opt.subs) { step("💬 creando subtítulos…"); try { await createSubtitles(); } catch {} if (ed.clips.some((c) => c.captions && c.captions.length)) { ed.capShow = true; if (!S) ed.capStyle = "reels"; renderSubs(); } }
+        if (opt.zoom && batch.dest !== "ig") { step("🔍 zoom automático…"); try { await autoZoom(); } catch {} }
+        if (opt.outro && !ed.outro.on) { ed.outro.on = true; outroChanged(true); }
+        checkpoint(); renderAll(); await seekOut(0); drawEditor();
+        part.on = false;
+        step("🎬 creando el video final…");
+        await exportVideo();
+        if (!ed.exportBlob || ed.exportSnap == null) throw new Error("No se pudo crear el video.");
+        const r = { blob: ed.exportBlob, name: exportName(), dur: ed.exportLen || total, vertical: ed.H > ed.W };
+        try { await projSaveNow(); } catch {}
+        if (opt.dl) anchorSave(r.blob, r.name);
+        if (opt.cal && opt.date) {
+          const d = new Date(opt.date + "T12:00"); d.setDate(d.getDate() + i); const k = ymd(d);
+          let thumb = null; try { await seekOut(Math.min(1.5, total / 3)); drawEditor(); const t = document.createElement("canvas"); t.width = 180; t.height = Math.round(180 * ed.H / ed.W); t.getContext("2d").drawImage($("edCanvas"), 0, 0, t.width, t.height); thumb = await new Promise((res) => t.toBlob(res, "image/jpeg", 0.8)); } catch {}
+          const I = ed.iaIdeas;
+          const post = { id: "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), created: Date.now(), title: proj.name || f.name.replace(/\.[^.]+$/, ""), date: k, time: opt.time, when: new Date(`${k}T${opt.time}`).getTime(),
+            text: I && I.caption ? I.caption : "", nets: batch.dest === "yt" ? ["yt"] : ["ig", "fb", "tt"], video: r.blob, fileName: r.name, thumb, vertical: r.vertical, dur: r.dur, notified: false };
+          try { await calTx("readwrite", (st) => st.put(post)); } catch {}
+        }
+        batch.results[i] = r;
+      } catch (e) { batch.results[i] = { err: (e && e.message) || "No se pudo editar." }; }
+      batchPaint();
+    }
+    batch.running = false; batch.step = ""; try { wake && wake.release(); } catch {}
+    batchPaint(); batch.files = [];
+    const ok = batch.results.filter((r) => r.blob).length;
+    notify(`🪄 Listo: ${ok} video${ok === 1 ? "" : "s"} editado${ok === 1 ? "" : "s"}. Están en Mis proyectos${opt.cal ? " y en tu Calendario" : ""}. Descárgalos desde el cuadro de abajo a la derecha.`);
+  }
+  $("batchGo").onclick = batchRun;
   // ---------- 🗓 Calendario de publicaciones ----------
   // Se guarda en su propia base del navegador: el video listo, su texto, la fecha y dónde va.
   const CAL_NETS = [["ig", "Instagram", "#E1306C"], ["fb", "Facebook", "#1877F2"], ["tt", "TikTok", "#141013"], ["yt", "YouTube", "#FF0000"]];
