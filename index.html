@@ -1440,6 +1440,7 @@ kbd { font: 500 .8em var(--mono); border: 1px solid var(--line); border-bottom-w
             <div class="btn-row"><button class="btn sm" id="expUseSel">Usar la parte elegida</button><button class="btn sm" id="expPlayPart">▶ Ver esa parte</button></div>
             <p class="tip" id="expPartTxt"></p>
           </div>
+          <p class="tip" id="expStale" hidden style="margin:0 0 6px;color:var(--rec);font-weight:600">✏️ Hiciste cambios después de crear tu video. Toca «Crear video final» otra vez para que tenga todo lo nuevo.</p>
           <button class="btn primary" id="expDo">Crear video final</button>
           <div id="expRun" hidden>
             <div class="progress"><i id="expBar"></i></div>
@@ -4081,6 +4082,12 @@ window.EDV_openClass = (() => {
     hist.last = s;
     updateTlTools();
     projSaveSoon();
+    exportStaleCheck(s);
+  }
+  // si cambias algo después de crear el video, el video viejo ya no sirve: se esconde y se avisa
+  function exportStaleCheck(s) {
+    if (!ed.exportBlob || !ed.exportSnap || s === ed.exportSnap) return;
+    $("expDone").hidden = true; $("expStale").hidden = false;
   }
   function applyState(str) {
     const s = JSON.parse(str);
@@ -7573,7 +7580,8 @@ window.EDV_openClass = (() => {
     ed.exportExt = type.includes("mp4") ? "mp4" : "webm";
     ed.exportUrl = URL.createObjectURL(ed.exportBlob);
     ed.exportedSaved = false; ed.dirty = false;
-    $("expRun").hidden = true; $("expDo").hidden = false; $("expDone").hidden = false;
+    try { ed.exportSnap = snapState(); } catch { ed.exportSnap = null; }
+    $("expRun").hidden = true; $("expDo").hidden = false; $("expDone").hidden = false; $("expStale").hidden = true;
     try { $("expMain").scrollIntoView({ behavior: "smooth", block: "nearest" }); } catch {}
     $("expDoneTxt").textContent = `${PR ? `Tu parte está lista (de ${fmtT(PR.a)} a ${fmtT(PR.b)})` : "Tu video está listo"}: ${fmtT(outLen)} · ${(ed.exportBlob.size / 1048576).toFixed(1)} MB · ${ed.exportExt.toUpperCase()}${ed.H > ed.W ? " · vertical" : " · horizontal"}.`;
     renderShare($("shareExp"), () => ({ blob: ed.exportBlob, name: exportName(), vertical: ed.H > ed.W, duration: outLen, onSaved: () => { ed.exportedSaved = true; } }));
@@ -7887,7 +7895,7 @@ window.EDV_openClass = (() => {
     ed.music = null; loadMusicEl(); ed.outro = outroDefaults(); ed.outroMode = false; ed.voice = false; applyVoice();
     edVideo.removeAttribute("src"); edVideo.load();
     if (ed.exportUrl) { URL.revokeObjectURL(ed.exportUrl); ed.exportUrl = null; }
-    ed.exportBlob = null; ed.exportedSaved = false;
+    ed.exportBlob = null; ed.exportedSaved = false; ed.exportSnap = null; $("expStale").hidden = true; $("expDone").hidden = true;
     hist.undo = []; hist.redo = []; hist.last = null; clearTimeout(hist.timer); hist.timer = null;
     rebuild();
     ed.dirty = false; clearTimeout(hist.timer); hist.timer = null;
