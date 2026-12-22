@@ -8593,8 +8593,11 @@ window.EDV_openClass = (() => {
     if (projFilter !== "todo") recs = recs.filter((r) => (projFilter === "clase" ? r.kind === "clase" : r.kind !== "clase"));
     if (!recs.length && projFilter !== "todo") { list.append(h("p", { class: "proj-empty" }, projFilter === "clase" ? "Aún no tienes clases grabadas." : "Aún no tienes grabaciones.")); }
     else if (!recs.length) list.append(h("p", { class: "proj-empty" }, "Todavía no tienes proyectos. Cuando grabes o abras un video en el editor, se guardará aquí solo."));
-    for (const r of recs) {
-      const th = h("div", { class: "proj-thumb" }); if (r.thumb) th.style.backgroundImage = `url(${r.thumb})`;
+    let shown = 0, bad = 0, lastErr = "";
+    for (const r of recs) try {
+      if (!r || !r.id) { bad++; continue; }
+      if (!Array.isArray(r.clips)) r.clips = [];
+      const th = h("div", { class: "proj-thumb" }); if (r.thumb && typeof r.thumb === "string") th.style.backgroundImage = `url(${r.thumb})`;
       const del = h("button", { class: "btn sm" }, "🗑 Borrar");
       del.onclick = async () => {
         if (!del.dataset.confirm) { del.dataset.confirm = "1"; del.textContent = "¿Seguro?"; setTimeout(() => { delete del.dataset.confirm; del.textContent = "🗑 Borrar"; }, 3500); return; }
@@ -8604,10 +8607,14 @@ window.EDV_openClass = (() => {
       const when = new Date(r.updated).toLocaleString("es", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
       const fmtName = r.fmt === "v" ? " · vertical" : r.fmt === "h" ? " · horizontal" : "";
       list.append(h("div", { class: "proj-item" + (proj.id === r.id ? " cur" : "") }, th,
-        h("div", {}, h("div", { class: "proj-name" }, r.name), h("div", { class: "proj-meta" }, `${fmtT(r.dur || 0)}${fmtName} · ${r.clips.length} video${r.clips.length === 1 ? "" : "s"} · ${when}`)),
+        h("div", {}, h("div", { class: "proj-name" }, String(r.name || "Video sin nombre")), h("div", { class: "proj-meta" }, `${fmtT(+r.dur || 0)}${fmtName} · ${r.clips.length} video${r.clips.length === 1 ? "" : "s"} · ${when}`)),
         h("div", { class: "proj-btns" }, h("button", { class: "btn primary sm", onclick: () => (proj.id === r.id ? setView("editor") : projOpen(r.id)) }, proj.id === r.id ? "Abierto" : "Abrir"),
           h("button", { class: "btn sm", title: "Guarda una copia de este proyecto en un archivo, para abrirlo en otra computadora, en tu teléfono o en otro perfil de Chrome", onclick: (e) => projExport(r.id, e.currentTarget) }, "💾 Copia"), del)));
-    }
+      shown++;
+    } catch (e) { bad++; lastErr = (e && e.message) || String(e); }
+    // si algún proyecto no se pudo mostrar, se avisa (y los demás sí salen)
+    if (bad) list.append(h("p", { class: "proj-empty" }, `⚠️ ${bad} proyecto${bad === 1 ? "" : "s"} no se ${bad === 1 ? "pudo" : "pudieron"} mostrar${lastErr ? " (" + lastErr + ")" : ""}. Toma una foto de esto y mándamela.`));
+    if (!shown && recs.length && !bad) list.append(h("p", { class: "proj-empty" }, "No hay proyectos en este filtro. Toca «Todo»."));
     try {
       const est = navigator.storage && navigator.storage.estimate ? await navigator.storage.estimate() : null;
       $("projFoot").textContent = est && est.quota ? `Espacio usado: ${fmtSize(est.usage || 0)} de ${fmtSize(est.quota)} disponibles en esta computadora. Los proyectos se quedan en este navegador: si borras los datos del navegador, se borran también.` : "";
