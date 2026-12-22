@@ -267,6 +267,25 @@ input[type="text"] { width: 100%; padding: 7px 9px; border-radius: 8px; border: 
 /* Ventana del código QR */
 .phone-dlg { border: 0; border-radius: 16px; padding: 18px 20px; width: min(560px, calc(100vw - 32px)); background: var(--panel); color: var(--ink); box-shadow: 0 20px 60px rgba(0,0,0,.35); }
 .phone-dlg::backdrop { background: rgba(20,16,19,.55); }
+.cz-wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 400px); gap: 18px; align-items: start; }
+@media (max-width: 980px) { .cz-wrap { grid-template-columns: 1fr; } }
+.cz-stage { display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.cz-top { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: center; width: 100%; }
+.cz-top b { min-width: 120px; text-align: center; font-family: var(--display); }
+#czCanvas { width: auto; height: min(62vh, 620px); max-width: 100%; aspect-ratio: 4 / 5; border-radius: 12px; box-shadow: 0 12px 34px rgba(0,0,0,.16); background: #fff; }
+.cz-strip { display: flex; gap: 8px; overflow-x: auto; max-width: 100%; padding: 4px 2px 8px; }
+.cz-strip button { flex: 0 0 auto; width: 64px; aspect-ratio: 4 / 5; border-radius: 8px; border: 2px solid transparent; padding: 0; background: #eee center / cover no-repeat; cursor: pointer; position: relative; }
+.cz-strip button[aria-pressed="true"] { border-color: var(--accent); }
+.cz-strip button span { position: absolute; left: 3px; top: 3px; background: rgba(0,0,0,.55); color: #fff; font-size: .65rem; border-radius: 999px; padding: 0 5px; }
+.cz-strip .add { background: var(--soft); border: 2px dashed var(--line); color: var(--accent); font-weight: 800; font-size: 1.3rem; }
+.cz-side { display: flex; flex-direction: column; gap: 12px; }
+.cz-side h3 { margin: 0; font: 700 1rem var(--display); }
+.cz-styles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.cz-styles button { border: 1px solid var(--line); background: var(--soft); border-radius: 12px; padding: 8px 4px; font: inherit; font-size: .8rem; cursor: pointer; color: inherit; }
+.cz-styles button[aria-pressed="true"] { border-color: var(--accent); background: #fff; box-shadow: 0 0 0 1px var(--accent) inset; font-weight: 700; }
+.cz-pals { display: flex; gap: 6px; flex-wrap: wrap; }
+.cz-pals button { width: 46px; height: 30px; border-radius: 8px; border: 2px solid var(--line); cursor: pointer; }
+.cz-pals button[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px #fff inset; }
 .batch-opts { display: flex; flex-direction: column; gap: 12px; max-height: min(70vh, 640px); overflow: auto; padding-right: 4px; }
 .batch-opts .seg3 { display: flex; gap: 6px; flex-wrap: wrap; }
 .batch-opts .seg3 button { flex: 1 1 120px; border: 1px solid var(--line); background: var(--soft); border-radius: 12px; padding: 8px; font: inherit; font-size: .85rem; cursor: pointer; color: inherit; }
@@ -792,6 +811,7 @@ kbd { font: 500 .8em var(--mono); border: 1px solid var(--line); border-bottom-w
   <button class="sn-item" data-view="editor" title="Editor de video"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6.5" cy="6.5" r="2.7"/><circle cx="6.5" cy="17.5" r="2.7"/><path d="M8.6 8.2 20 18"/><path d="M8.6 15.8 20 6"/></svg><span>Editor de video</span></button>
   <button class="sn-item" data-view="proyectos" title="Mis proyectos"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5a2 2 0 0 1 2-2h4l2 2.2h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Mis proyectos</span></button>
   <button class="sn-item" data-view="calendario" title="Calendario de publicaciones"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4M8 13.5h2M14 13.5h2M8 16.5h2"/></svg><span>Calendario</span></button>
+  <button class="sn-item" data-view="carrusel" title="Carruseles para Instagram"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6.5" y="4" width="11" height="14" rx="2"/><path d="M3.5 6.5v9M20.5 6.5v9"/><path d="M10 21h4"/></svg><span>Carruseles</span></button>
   <hr class="sn-sep">
   <button class="sn-item" data-view="config" title="Mi marca y ajustes"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></svg><span>Mi marca y ajustes</span></button>
   <button class="sn-item" id="snHelp"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.5v.6"/><circle cx="12" cy="16.9" r=".6" fill="currentColor"/></svg><span>Ayuda</span></button>
@@ -933,6 +953,47 @@ kbd { font: 500 .8em var(--mono); border: 1px solid var(--line); border-bottom-w
     </div>
   </dialog>
   <div id="batchPanel" hidden></div>
+  <section class="view-page" id="czView" data-v="carrusel">
+    <div class="vp-head"><h1>Carruseles</h1><p>Láminas para Instagram en el tamaño ideal (1080 × 1350). Escríbelas tú, sácales fotos a tus videos o deja que la IA escriba los textos.</p></div>
+    <div class="cz-wrap">
+      <div class="vp-card cz-stage">
+        <div class="cz-top">
+          <button class="icon-btn" id="czPrev" aria-label="Lámina anterior">◀</button><b id="czWhich">Lámina 1 de 1</b><button class="icon-btn" id="czNext" aria-label="Lámina siguiente">▶</button>
+          <button class="btn sm" id="czLeft" title="Mover esta lámina antes">⇠ Mover</button><button class="btn sm" id="czRight" title="Mover esta lámina después">Mover ⇢</button>
+          <button class="btn sm" id="czDup">⧉ Duplicar</button><button class="btn sm" id="czDel">🗑 Borrar</button>
+        </div>
+        <canvas id="czCanvas" width="1080" height="1350" aria-label="Vista de la lámina"></canvas>
+        <div class="cz-strip" id="czStrip"></div>
+      </div>
+      <div class="vp-card cz-side">
+        <div><h3>1 · Estilo</h3>
+          <div class="cz-styles" id="czStyles" style="margin-top:6px"><button data-v="scrap" aria-pressed="true">📒 Scrapbook</button><button data-v="clean" aria-pressed="false">✨ Elegante</button><button data-v="photo" aria-pressed="false">📸 Foto grande</button></div>
+          <div class="cz-pals" id="czPals" style="margin-top:8px"></div>
+          <input type="text" id="czUser" maxlength="30" placeholder="@tuusuario" aria-label="Tu usuario" style="margin-top:8px"></div>
+        <div><h3>2 · Esta lámina</h3>
+          <input type="text" id="czTitle" maxlength="80" placeholder="Título" aria-label="Título de la lámina" style="margin-top:6px">
+          <textarea id="czBody" rows="4" maxlength="320" placeholder="Texto (opcional)" aria-label="Texto de la lámina" style="margin-top:6px"></textarea>
+          <div class="btn-row" style="margin:6px 0 0">
+            <label class="btn sm" for="czPhoto" style="cursor:pointer">🖼 Poner foto</label><input type="file" id="czPhoto" accept="image/*" hidden>
+            <label class="btn sm" for="czVid" style="cursor:pointer">🎬 Sacar de un video</label><input type="file" id="czVid" accept="video/*" hidden>
+            <button class="btn sm" id="czNoPhoto">✕ Quitar foto</button></div></div>
+        <details class="sec ia-box" open><summary>🤖 Que la IA escriba mi carrusel</summary>
+          <textarea id="czTema" rows="3" maxlength="1200" placeholder="¿De qué trata? Ej.: 5 trucos para organizar tu semana con TIME" aria-label="Tema del carrusel" style="margin-top:6px"></textarea>
+          <div class="btn-row" style="margin:6px 0 0;align-items:center"><label>Láminas <select id="czN"><option>5</option><option selected>7</option><option>10</option></select></label><button class="btn sm primary" id="czIaDo">🤖 Escribir mi carrusel</button></div>
+          <p class="tip" id="czIaTxt" style="margin:6px 0 0">Usa la misma contraseña de tus Ideas con IA (🔑 en el editor). Tus fotos se quedan donde están.</p></details>
+        <div><h3>3 · Publicar</h3>
+          <div class="btn-row" style="margin:6px 0 0"><button class="btn primary" id="czDl">⬇ Descargar las láminas</button><button class="btn sm" id="czNew">＋ Carrusel nuevo</button></div>
+          <div id="czCap" hidden style="margin-top:8px"><span class="row-head">Texto para la publicación</span><pre id="czCapTxt" style="white-space:pre-wrap;font:inherit;font-size:.85rem;background:var(--soft);border-radius:10px;padding:8px;margin:4px 0"></pre><button class="btn sm" id="czCapCopy">Copiar</button></div>
+          <p class="tip" style="margin:8px 0 0">Se descargan como imágenes numeradas (01, 02…). En Instagram, toca ＋ › Publicación y elige varias en ese orden.</p></div>
+      </div>
+    </div>
+    <dialog id="czVidDlg" class="phone-dlg" aria-labelledby="czVidTitle">
+      <div class="pd-head"><h2 id="czVidTitle">🎬 Elige el momento</h2><button class="icon-btn" id="czVidClose" aria-label="Cerrar">✕</button></div>
+      <video id="czVidEl" muted playsinline style="width:100%;max-height:52vh;border-radius:10px;background:#000"></video>
+      <input type="range" id="czVidPos" min="0" max="1000" value="0" aria-label="Momento del video" style="width:100%;margin-top:8px">
+      <div class="btn-row" style="margin:8px 0 0"><button class="btn primary" id="czVidUse">✓ Usar este momento</button><button class="btn sm" id="czVidNew">＋ En una lámina nueva</button></div>
+    </dialog>
+  </section>
   <section class="view-page" id="configView" data-v="config">
     <div class="vp-head"><h1>Mi marca y ajustes</h1><p>Tu logo, tu pantalla de inicio y cómo quieres que funcione la app.</p></div>
     <div class="two-col">
@@ -1564,6 +1625,7 @@ kbd { font: 500 .8em var(--mono); border: 1px solid var(--line); border-bottom-w
           </div>
             <p class="tip" style="margin:6px 0 0">El video final se crea reproduciéndolo, así que tarda lo mismo que dura. Mantén esta pestaña abierta mientras tanto.</p>
         </div>
+        <div class="btn-row" style="margin:0 0 8px"><button class="btn sm" id="toCz" title="Toma lo que se ve ahora en tu video y lo pone en una lámina de carrusel">🖼 Usar este momento en un carrusel</button></div>
         <details class="sec ia-box" data-sec="ia" open id="iaBox"><summary>🤖 Ideas para publicar con IA</summary>
           <p class="tip" style="margin:0 0 6px">Claude lee lo que dices en tu video y te da el hook, las frases para la pantalla, tu texto para Instagram y Facebook, hashtags y título. Cuesta 1 o 2 centavos por video, de tu crédito de Claude.</p>
           <p class="tip" id="iaNoSubs" style="margin:0 0 6px" hidden>💡 Para que sepa lo que dices, primero crea los subtítulos en <b>💬 Subtítulos › 🪄 Crear subtítulos</b>. O cuéntale aquí abajo de qué trata.</p>
@@ -8472,7 +8534,7 @@ window.EDV_openClass = (() => {
 
   // ================= Menú y pantallas =================
   // Inicio · Grabar video · Clases en vivo · Editor · Mis proyectos · Mi marca y ajustes
-  const VIEWS = ["inicio", "grabar", "clases", "editor", "proyectos", "calendario", "config"];
+  const VIEWS = ["inicio", "grabar", "clases", "editor", "proyectos", "calendario", "carrusel", "config"];
   let curView = "inicio", devicesOn = false;
   // Panel de grabar en pestañas: Fuentes, Escenas, Guion, Subtítulos
   (function organize() {
@@ -8518,6 +8580,7 @@ window.EDV_openClass = (() => {
     if (v === "inicio") renderHome();
     if (v === "proyectos") projRenderList();
     if (v === "calendario") calRender();
+    if (v === "carrusel") czOpen();
     if (v === "grabar" || v === "editor") requestAnimationFrame(() => { if (ed.open) sizeEdCanvas(); });
     window.scrollTo(0, 0);
   }
@@ -8641,6 +8704,240 @@ window.EDV_openClass = (() => {
     notify(`🪄 Listo: ${ok} video${ok === 1 ? "" : "s"} editado${ok === 1 ? "" : "s"}. Están en Mis proyectos${opt.cal ? " y en tu Calendario" : ""}. Descárgalos desde el cuadro de abajo a la derecha.`);
   }
   $("batchGo").onclick = batchRun;
+  // ---------- 🖼 Carruseles para Instagram ----------
+  // Láminas de 1080 × 1350 dibujadas aquí mismo. Se guardan en esta computadora (IndexedDB) y se descargan como PNG.
+  const CZ_PALS = [
+    { n: "Rosa", bg: "#FBEFF3", ink: "#3A2530", ac: "#C9437E", paper: "#FFFFFF" },
+    { n: "Crema", bg: "#F6EFE4", ink: "#3B3026", ac: "#B08A5B", paper: "#FFFDF8" },
+    { n: "Negro y dorado", bg: "#171315", ink: "#F7EFE3", ac: "#D9B98C", paper: "#24201F" },
+    { n: "Salvia", bg: "#EEF2EA", ink: "#2F3A2E", ac: "#6E8B63", paper: "#FFFFFF" },
+    { n: "Celeste", bg: "#EDF4FA", ink: "#23344A", ac: "#5B8FC8", paper: "#FFFFFF" },
+  ];
+  const cz = { style: "scrap", pal: 0, user: "", slides: [], cur: 0, caption: "", hashtags: [], imgs: new Map(), loaded: false };
+  const czNewSlide = (title = "", body = "") => ({ id: nid(), title, body, img: null });
+  let czDb = null;
+  function czIdb() {
+    if (czDb) return Promise.resolve(czDb);
+    return new Promise((res, rej) => { const r = indexedDB.open("edigital-carrusel", 1); r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => { czDb = r.result; res(czDb); }; r.onerror = () => rej(r.error); });
+  }
+  let czSaveT = 0;
+  function czSave() {
+    clearTimeout(czSaveT);
+    czSaveT = setTimeout(async () => {
+      try {
+        const db = await czIdb(), imgs = {};
+        for (const sl of cz.slides) if (sl.img && cz.imgs.get(sl.img)) imgs[sl.img] = cz.imgs.get(sl.img).blob;
+        const data = { style: cz.style, pal: cz.pal, user: cz.user, slides: cz.slides, cur: cz.cur, caption: cz.caption, hashtags: cz.hashtags, imgs };
+        db.transaction("kv", "readwrite").objectStore("kv").put(data, "borrador");
+      } catch {}
+    }, 400);
+  }
+  async function czLoad() {
+    try {
+      const db = await czIdb();
+      const d = await new Promise((res) => { const q = db.transaction("kv").objectStore("kv").get("borrador"); q.onsuccess = () => res(q.result); q.onerror = () => res(null); });
+      if (d && Array.isArray(d.slides) && d.slides.length) {
+        Object.assign(cz, { style: d.style || "scrap", pal: d.pal || 0, user: d.user || "", slides: d.slides, cur: Math.min(d.cur || 0, d.slides.length - 1), caption: d.caption || "", hashtags: d.hashtags || [] });
+        for (const [k, b] of Object.entries(d.imgs || {})) { const img = new Image(); img.src = URL.createObjectURL(b); try { await img.decode(); cz.imgs.set(k, { img, blob: b }); } catch {} }
+      }
+    } catch {}
+    if (!cz.slides.length) cz.slides = [czNewSlide("Escribe aquí tu título que engancha", ""), czNewSlide("Primer consejo", "Explica en pocas palabras."), czNewSlide("¿Te sirvió?", "Guárdalo y compártelo con una amiga 💕")];
+    if (!cz.user) cz.user = (ed.outro && ed.outro.handle) || "";
+  }
+  async function czOpen() {
+    if (!cz.loaded) { cz.loaded = true; await czLoad(); await Promise.all(["playfair", "caveat", "montserrat", "bricolage"].map(loadFont)); }
+    czRenderSide(); czDraw(); czRenderStrip();
+  }
+  const czSlide = () => cz.slides[cz.cur];
+  // ---- dibujo
+  function czCover(c, img, x, y, w, hh) {
+    const k = Math.max(w / img.naturalWidth, hh / img.naturalHeight), sw = w / k, sh = hh / k;
+    c.drawImage(img, (img.naturalWidth - sw) / 2, (img.naturalHeight - sh) / 2, sw, sh, x, y, w, hh);
+  }
+  function czText(c, text, x, y, maxW, font, size, color, lh = 1.12, align = "left", maxLines = 9) {
+    if (!text) return y;
+    c.font = `${font[2]} ${size}px "${font[1]}", sans-serif`; c.fillStyle = color; c.textAlign = align; c.textBaseline = "top";
+    const lines = wrapLines(c, text, maxW).slice(0, maxLines);
+    lines.forEach((l, i) => c.fillText(l, x, y + i * size * lh));
+    return y + lines.length * size * lh;
+  }
+  // el texto se achica solo si no cabe
+  function czFit(c, text, maxW, maxH, font, size, lh) {
+    let s0 = size;
+    for (; s0 > 26; s0 -= 4) { c.font = `${font[2]} ${s0}px "${font[1]}", sans-serif`; if (wrapLines(c, text, maxW).length * s0 * lh <= maxH) break; }
+    return s0;
+  }
+  function czTape(c, x, y, w, rot, col) { c.save(); c.translate(x, y); c.rotate(rot); c.fillStyle = col; c.globalAlpha = 0.8; c.fillRect(-w / 2, -22, w, 44); c.restore(); }
+  function czDrawSlide(c, sl, i, n) {
+    const W = 1080, H = 1350, P = CZ_PALS[cz.pal] || CZ_PALS[0], im = sl.img && cz.imgs.get(sl.img) ? cz.imgs.get(sl.img).img : null;
+    const fT = fontOf(cz.style === "scrap" ? "caveat" : cz.style === "clean" ? "playfair" : "montserrat"), fB = ["", "IBM Plex Sans", 500];
+    const first = i === 0, last = i === n - 1;
+    c.save(); c.clearRect(0, 0, W, H);
+    if (cz.style === "photo") {
+      if (im) czCover(c, im, 0, 0, W, H); else { const g = c.createLinearGradient(0, 0, W, H); g.addColorStop(0, P.ac); g.addColorStop(1, P.ink); c.fillStyle = g; c.fillRect(0, 0, W, H); }
+      const g2 = c.createLinearGradient(0, H * 0.35, 0, H); g2.addColorStop(0, "rgba(0,0,0,0)"); g2.addColorStop(1, "rgba(0,0,0,.78)"); c.fillStyle = g2; c.fillRect(0, 0, W, H);
+      const ts = czFit(c, sl.title, W - 160, 360, fT, first ? 104 : 84, 1.08);
+      c.font = `${fB[2]} 40px "${fB[1]}", sans-serif`; const bl = sl.body ? wrapLines(c, sl.body, W - 160).slice(0, 6).length : 0;
+      c.font = `${fT[2]} ${ts}px "${fT[1]}", sans-serif`; const tl = wrapLines(c, sl.title, W - 160).length;
+      let y = H - 150 - bl * 40 * 1.3 - tl * ts * 1.08 - (bl ? 26 : 0);
+      c.shadowColor = "rgba(0,0,0,.35)"; c.shadowBlur = 16;
+      y = czText(c, sl.title, 80, y, W - 160, fT, ts, "#fff", 1.08); y += bl ? 26 : 0;
+      czText(c, sl.body, 80, y, W - 160, fB, 40, "rgba(255,255,255,.92)", 1.3, "left", 6);
+      c.shadowBlur = 0;
+    } else if (cz.style === "clean") {
+      c.fillStyle = P.bg; c.fillRect(0, 0, W, H);
+      c.strokeStyle = hexA(P.ac, 0.35); c.lineWidth = 3; c.strokeRect(40, 40, W - 80, H - 80);
+      c.font = `400 34px "${fB[1]}", sans-serif`; c.fillStyle = P.ac; c.textAlign = "left"; c.textBaseline = "top"; c.fillText(String(i + 1).padStart(2, "0"), 90, 90);
+      let y = first ? 260 : 190;
+      const hasIm = !!im, imH = hasIm ? (first ? 520 : 470) : 0;
+      const ts = czFit(c, sl.title, W - 180, hasIm ? 300 : 520, fT, first ? 104 : 80, 1.1);
+      y = czText(c, sl.title, 90, y, W - 180, fT, ts, P.ink, 1.1);
+      c.fillStyle = P.ac; c.fillRect(90, y + 26, 120, 6); y += 70;
+      y = czText(c, sl.body, 90, y, W - 180, fB, 42, hexA(P.ink.length === 7 ? P.ink : "#333333", 0.85), 1.35, "left", hasIm ? 4 : 9);
+      if (hasIm) { const iy = Math.max(y + 40, H - 150 - imH); c.save(); roundRect(c, 90, iy, W - 180, Math.min(imH, H - 150 - iy), 28); c.clip(); czCover(c, im, 90, iy, W - 180, Math.min(imH, H - 150 - iy)); c.restore(); }
+    } else { // scrap
+      c.fillStyle = P.bg; c.fillRect(0, 0, W, H);
+      c.strokeStyle = hexA(P.ac, 0.12); c.lineWidth = 2; for (let x = 0; x < W; x += 54) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, H); c.stroke(); } for (let y = 0; y < H; y += 54) { c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); }
+      c.fillStyle = P.ac; c.font = `700 46px "${fT[1]}", cursive`; c.textAlign = "right"; c.textBaseline = "top"; c.fillText("✿ " + (i + 1), W - 70, 60);
+      let y = im ? 120 : (sl.body ? 280 : 470);
+      const ts = czFit(c, sl.title, W - 200, im ? 260 : 420, fT, first ? 132 : 104, 1.0);
+      c.save(); c.translate(W / 2, 0); c.rotate(-0.02); y = czText(c, sl.title, 0, y, W - 200, fT, ts, P.ac, 1.0, "center"); c.restore();
+      if (im) {
+        const pw = first ? 640 : 560, ph = pw * 0.86, px = (W - pw) / 2, py = Math.max(y + 40, 380);
+        c.save(); c.translate(px + pw / 2, py + ph / 2 + 50); c.rotate(first ? -0.04 : 0.03);
+        c.shadowColor = "rgba(0,0,0,.22)"; c.shadowBlur = 26; c.shadowOffsetY = 10; c.fillStyle = "#fff"; c.fillRect(-pw / 2, -ph / 2 - 30, pw, ph + 130); c.shadowColor = "transparent";
+        c.save(); c.beginPath(); c.rect(-pw / 2 + 28, -ph / 2 - 2, pw - 56, ph - 28); c.clip(); czCover(c, im, -pw / 2 + 28, -ph / 2 - 2, pw - 56, ph - 28); c.restore();
+        c.restore(); czTape(c, W / 2, py + 12, 200, -0.05, hexA(P.ac, 0.55)); y = py + ph + 170;
+      }
+      if (sl.body) {
+        c.font = `${fB[2]} 40px "${fB[1]}", sans-serif`; const lines = wrapLines(c, sl.body, W - 300).slice(0, im ? 4 : 8), bh = lines.length * 40 * 1.35 + 80;
+        const by = Math.min(Math.max(y + (im ? 10 : 70), 420), H - 140 - bh);
+        c.save(); c.translate(W / 2, by + bh / 2); c.rotate(0.012); c.shadowColor = "rgba(0,0,0,.14)"; c.shadowBlur = 14; c.fillStyle = P.paper; c.fillRect(-(W - 220) / 2, -bh / 2, W - 220, bh); c.restore();
+        czTape(c, 170, by + 4, 130, -0.5, hexA(P.ac, 0.45));
+        czText(c, sl.body, W / 2, by + 40, W - 300, fB, 40, P.ink, 1.35, "center", im ? 4 : 8);
+      }
+    }
+    // pie: usuario, «Desliza» en la portada, puntitos
+    const onDark = cz.style === "photo" || P.bg === "#171315";
+    c.textBaseline = "alphabetic"; c.textAlign = "left"; c.font = `600 32px "${fB[1]}", sans-serif`; c.fillStyle = onDark ? "rgba(255,255,255,.9)" : P.ink;
+    if (cz.user) c.fillText(cz.user.startsWith("@") ? cz.user : "@" + cz.user, 80, H - 70);
+    if (first && n > 1) { c.font = `700 32px "${fB[1]}", sans-serif`; const t = "Desliza  →", tw = c.measureText(t).width; c.fillStyle = P.ac; roundRect(c, W - 100 - tw - 44, H - 118, tw + 44, 66, 33); c.fill(); c.fillStyle = "#fff"; c.textAlign = "center"; c.fillText(t, W - 100 - tw / 2 - 22, H - 74); }
+    else if (n > 1) { for (let k = 0; k < n; k++) { c.beginPath(); c.arc(W - 90 - (n - 1 - k) * 26, H - 82, k === i ? 8 : 6, 0, Math.PI * 2); c.fillStyle = k === i ? P.ac : onDark ? "rgba(255,255,255,.45)" : hexA(P.ac, 0.3); c.fill(); } }
+    if (last && n > 1 && !sl.body && !sl.title) {} // nada
+    c.restore();
+  }
+  function czDraw() {
+    const c = $("czCanvas").getContext("2d"), sl = czSlide(); if (!sl) return;
+    czDrawSlide(c, sl, cz.cur, cz.slides.length);
+    $("czWhich").textContent = `Lámina ${cz.cur + 1} de ${cz.slides.length}`;
+  }
+  let czStripT = 0;
+  function czRenderStrip() {
+    clearTimeout(czStripT);
+    czStripT = setTimeout(() => {
+      const st = $("czStrip"); st.textContent = "";
+      const tmp = document.createElement("canvas"); tmp.width = 1080; tmp.height = 1350; const tc = tmp.getContext("2d"), sm = document.createElement("canvas"); sm.width = 128; sm.height = 160;
+      cz.slides.forEach((sl, i) => {
+        czDrawSlide(tc, sl, i, cz.slides.length); sm.getContext("2d").drawImage(tmp, 0, 0, 128, 160);
+        st.append(h("button", { "aria-pressed": String(i === cz.cur), "aria-label": `Lámina ${i + 1}`, style: `background-image:url(${sm.toDataURL("image/jpeg", 0.7)})`, onclick: () => { cz.cur = i; czRenderSide(); czDraw(); czRenderStrip(); } }, h("span", {}, String(i + 1))));
+      });
+      st.append(h("button", { class: "add", title: "Agregar lámina", onclick: () => { cz.slides.push(czNewSlide("Nuevo título", "")); cz.cur = cz.slides.length - 1; czChanged(true); $("czTitle").focus(); $("czTitle").select(); } }, "＋"));
+    }, 120);
+  }
+  function czRenderSide() {
+    document.querySelectorAll("#czStyles button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === cz.style)));
+    const pb = $("czPals"); pb.textContent = "";
+    CZ_PALS.forEach((P, k) => pb.append(h("button", { "aria-pressed": String(k === cz.pal), title: P.n, "aria-label": P.n, style: `background:linear-gradient(90deg,${P.bg} 50%,${P.ac} 50%)`, onclick: () => { cz.pal = k; czChanged(true); } })));
+    const sl = czSlide(); if (!sl) return;
+    if (document.activeElement !== $("czTitle")) $("czTitle").value = sl.title;
+    if (document.activeElement !== $("czBody")) $("czBody").value = sl.body;
+    if (document.activeElement !== $("czUser")) $("czUser").value = cz.user;
+    $("czNoPhoto").hidden = !sl.img;
+    $("czCap").hidden = !cz.caption; $("czCapTxt").textContent = cz.caption + (cz.hashtags.length ? "\n\n" + cz.hashtags.join(" ") : "");
+  }
+  function czChanged(all) { czRenderSide(); czDraw(); czRenderStrip(); czSave(); }
+  document.querySelectorAll("#czStyles button").forEach((b) => b.addEventListener("click", () => { cz.style = b.dataset.v; czChanged(true); }));
+  $("czTitle").addEventListener("input", () => { czSlide().title = $("czTitle").value; czDraw(); czRenderStrip(); czSave(); });
+  $("czBody").addEventListener("input", () => { czSlide().body = $("czBody").value; czDraw(); czRenderStrip(); czSave(); });
+  $("czUser").addEventListener("input", () => { cz.user = $("czUser").value.trim(); czDraw(); czRenderStrip(); czSave(); });
+  $("czPrev").onclick = () => { if (cz.cur > 0) { cz.cur--; czChanged(); } };
+  $("czNext").onclick = () => { if (cz.cur < cz.slides.length - 1) { cz.cur++; czChanged(); } };
+  $("czLeft").onclick = () => { const i = cz.cur; if (i > 0) { [cz.slides[i - 1], cz.slides[i]] = [cz.slides[i], cz.slides[i - 1]]; cz.cur--; czChanged(); } };
+  $("czRight").onclick = () => { const i = cz.cur; if (i < cz.slides.length - 1) { [cz.slides[i + 1], cz.slides[i]] = [cz.slides[i], cz.slides[i + 1]]; cz.cur++; czChanged(); } };
+  $("czDup").onclick = () => { const sl = czSlide(); cz.slides.splice(cz.cur + 1, 0, Object.assign({}, sl, { id: nid() })); cz.cur++; czChanged(); };
+  $("czDel").onclick = () => { if (cz.slides.length <= 1) { notify("Un carrusel necesita por lo menos una lámina."); return; } cz.slides.splice(cz.cur, 1); cz.cur = Math.min(cz.cur, cz.slides.length - 1); czChanged(); };
+  $("czNew").onclick = () => { if (!confirm("¿Empezar un carrusel nuevo? El que tienes ahora se borra (descárgalo antes si lo quieres).")) return; cz.slides = [czNewSlide("Escribe aquí tu título que engancha", "")]; cz.cur = 0; cz.caption = ""; cz.hashtags = []; cz.imgs.clear(); czChanged(); };
+  async function czSetImage(blob, newSlide) {
+    const img = new Image(); img.src = URL.createObjectURL(blob);
+    try { await img.decode(); } catch { notify("No se pudo abrir esa imagen."); return; }
+    const key = nid(); cz.imgs.set(key, { img, blob });
+    if (newSlide) { cz.slides.splice(cz.cur + 1, 0, czNewSlide("", "")); cz.cur++; }
+    czSlide().img = key; czChanged();
+  }
+  $("czPhoto").onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) czSetImage(f); };
+  $("czNoPhoto").onclick = () => { czSlide().img = null; czChanged(); };
+  // 🎬 sacar una foto de un video: eliges el momento y se usa esa imagen
+  $("czVid").onchange = (e) => {
+    const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+    const v = $("czVidEl"); if (v.src) URL.revokeObjectURL(v.src); v.src = URL.createObjectURL(f);
+    v.onloadedmetadata = () => { $("czVidPos").value = 0; try { v.currentTime = Math.min(0.5, v.duration / 4); } catch {} };
+    $("czVidDlg").showModal();
+  };
+  $("czVidPos").addEventListener("input", () => { const v = $("czVidEl"); if (v.duration) v.currentTime = (v.duration * +$("czVidPos").value) / 1000; });
+  $("czVidClose").onclick = () => { $("czVidEl").pause(); $("czVidDlg").close(); };
+  async function czGrab(newSlide) {
+    const v = $("czVidEl"); if (!v.videoWidth) { notify("El video todavía está cargando."); return; }
+    const cv = document.createElement("canvas"); cv.width = v.videoWidth; cv.height = v.videoHeight; cv.getContext("2d").drawImage(v, 0, 0);
+    const b = await new Promise((r) => cv.toBlob(r, "image/jpeg", 0.92));
+    await czSetImage(b, newSlide); notify(newSlide ? "🎬 Listo: ese momento quedó en una lámina nueva." : "🎬 Listo: ese momento quedó en esta lámina.");
+    if (!newSlide) $("czVidDlg").close();
+  }
+  $("czVidUse").onclick = () => czGrab(false);
+  $("czVidNew").onclick = () => czGrab(true);
+  // ⬇ descargar todas las láminas (PNG numerados)
+  $("czDl").onclick = async () => {
+    const cv = document.createElement("canvas"); cv.width = 1080; cv.height = 1350; const c = cv.getContext("2d");
+    const base = ((cz.slides[0] && cz.slides[0].title) || "carrusel").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase().slice(0, 30) || "carrusel";
+    for (let i = 0; i < cz.slides.length; i++) {
+      czDrawSlide(c, cz.slides[i], i, cz.slides.length);
+      const b = await new Promise((r) => cv.toBlob(r, "image/png"));
+      anchorSave(b, `${base}-${String(i + 1).padStart(2, "0")}.png`);
+      await new Promise((r) => setTimeout(r, 700));
+    }
+    notify(`⬇ Listo: ${cz.slides.length} láminas descargadas. Si el navegador pregunta, permite «descargar varios archivos».`);
+  };
+  $("toCz").onclick = async () => {
+    if (!here()) { notify("Primero agrega un video."); return; }
+    pause(); const keepSel = ed.sel; ed.sel = null; drawEditor(); // sin los recuadros de guía
+    const src = $("edCanvas"), cv = document.createElement("canvas"); cv.width = src.width; cv.height = src.height; cv.getContext("2d").drawImage(src, 0, 0);
+    ed.sel = keepSel; drawEditor();
+    const b = await new Promise((r) => cv.toBlob(r, "image/jpeg", 0.92));
+    if (!cz.loaded) { cz.loaded = true; await czLoad(); await Promise.all(["playfair", "caveat", "montserrat", "bricolage"].map(loadFont)); }
+    const empty = czSlide() && !czSlide().img;
+    await czSetImage(b, !empty);
+    notify("🖼 Ese momento quedó en tu carrusel. Ve a 🖼 Carruseles para terminarlo.");
+  };
+  $("czCapCopy").onclick = (e) => copyTxt($("czCapTxt").textContent, e.currentTarget);
+  // 🤖 la IA escribe las láminas (usa la misma función y contraseña de «Ideas con IA»)
+  $("czIaDo").onclick = async () => {
+    const tema = $("czTema").value.trim(), say = (t) => { $("czIaTxt").textContent = t; };
+    if (!tema) { say("Cuéntale primero de qué trata tu carrusel."); $("czTema").focus(); return; }
+    const pass = (localStorage.getItem("edigital-ia-pass") || "").trim();
+    if (!pass) { say("Primero pon tu contraseña de la IA: en el editor, pestaña ⬇ Exportar › 🤖 Ideas con IA › 🔑."); return; }
+    const btn = $("czIaDo"); btn.disabled = true; btn.textContent = "🤖 Escribiendo…"; say("Claude está escribiendo tu carrusel… tarda unos segundos.");
+    try {
+      const r = await fetch("/.netlify/functions/ia", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ mode: "carrusel", pass, about: tema, n: +$("czN").value, lang: "es", brand: (brand && brand.sub) || "" }) });
+      const j = await r.json().catch(() => ({}));
+      if (r.status === 401) throw new Error("La contraseña no coincide con la que pusiste en Netlify (APP_PASSWORD).");
+      if (r.status === 404) throw new Error("Todavía no está activada la IA en tu página. Revisa los pasos de Netlify.");
+      if (!r.ok || !j.ok) throw new Error(j.detail ? "Claude dijo: " + j.detail : "No se pudo hablar con Claude. Intenta otra vez en un momento.");
+      const C = j.carrusel, old = cz.slides;
+      cz.slides = C.slides.map((x, i) => Object.assign(czNewSlide(String(x.titulo || "").trim(), String(x.texto || "").trim()), { img: old[i] ? old[i].img : null }));
+      cz.caption = String(C.caption || ""); cz.hashtags = Array.isArray(C.hashtags) ? C.hashtags.map(String) : [];
+      cz.cur = 0; czChanged(); say(`✓ Listo: ${cz.slides.length} láminas. Cambia lo que quieras y ponles tus fotos.`);
+    } catch (err) { say(err.message || "No se pudo hablar con Claude."); }
+    btn.disabled = false; btn.textContent = "🤖 Escribir mi carrusel";
+  };
   // ---------- 🗓 Calendario de publicaciones ----------
   // Se guarda en su propia base del navegador: el video listo, su texto, la fecha y dónde va.
   const CAL_NETS = [["ig", "Instagram", "#E1306C"], ["fb", "Facebook", "#1877F2"], ["tt", "TikTok", "#141013"], ["yt", "YouTube", "#FF0000"]];

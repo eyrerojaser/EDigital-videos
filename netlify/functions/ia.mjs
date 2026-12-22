@@ -17,6 +17,7 @@ export default async (req) => {
   if (String(body.pass || "") !== pass) return json({ error: "clave" }, 401);
 
   const lang = body.lang === "en" ? "inglés" : "español";
+  if (body.mode === "carrusel") return carrusel(body, key, lang);
   const transcript = String(body.transcript || "").slice(0, 24000);
   const about = String(body.about || "").slice(0, 1500);
   if (!transcript.trim() && !about.trim()) return json({ error: "vacío" }, 400);
@@ -59,3 +60,38 @@ Pon de 3 a 6 frases, repartidas a lo largo del video, en momentos que tengan sen
   try { out = JSON.parse(m ? m[0] : text); } catch { return json({ error: "formato", raw: text.slice(0, 500) }, 502); }
   return json({ ok: true, ideas: out, usage: data.usage || null });
 };
+
+// 🖼 Carrusel: la creadora da el tema y Claude escribe las láminas (portada, contenido y cierre con llamado a la acción)
+async function carrusel(body, key, lang) {
+  const tema = String(body.about || "").slice(0, 1500).trim();
+  if (!tema) return json({ error: "vacío" }, 400);
+  const n = Math.max(4, Math.min(10, Math.round(+body.n || 7)));
+  const system = `Eres una experta en carruseles de Instagram para emprendedoras hispanas. Escribes en ${lang} natural, cálido y directo.
+Los carruseles enganchan en la primera lámina, enseñan algo útil y cierran con un llamado a la acción. Nunca inventas datos, precios ni resultados.
+Respondes SOLO con un objeto JSON válido, sin texto antes ni después.`;
+  const user = `Tema del carrusel, en palabras de la creadora: ${tema}
+${body.brand ? `Marca o negocio: ${String(body.brand).slice(0, 120)}.` : ""}
+Haz exactamente ${n} láminas. Devuelve este JSON:
+{
+  "slides": [{"titulo": "máximo 8 palabras", "texto": "máximo 30 palabras, frases cortas; puede ir vacío en la portada"}],
+  "caption": "texto para la publicación: 3 a 6 líneas cortas, uno o dos emojis y un llamado a la acción",
+  "hashtags": ["8 a 12 hashtags relevantes"]
+}
+La lámina 1 es la portada: un título que dé curiosidad o toque un dolor. La última invita a guardar, comentar o seguir.`;
+  let r;
+  try {
+    r = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+      body: JSON.stringify({ model: MODEL, max_tokens: 1800, system, messages: [{ role: "user", content: user }] }),
+    });
+  } catch (e) { return json({ error: "sin-conexion" }, 502); }
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) return json({ error: "claude", status: r.status, detail: data && data.error && data.error.message }, 502);
+  const text = (data.content || []).filter((c) => c.type === "text").map((c) => c.text).join("");
+  const m = text.match(/\{[\s\S]*\}/);
+  let out;
+  try { out = JSON.parse(m ? m[0] : text); } catch { return json({ error: "formato", raw: text.slice(0, 500) }, 502); }
+  if (!Array.isArray(out.slides) || !out.slides.length) return json({ error: "formato" }, 502);
+  return json({ ok: true, carrusel: out, usage: data.usage || null });
+}
