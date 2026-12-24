@@ -1047,7 +1047,7 @@ kbd { font: 500 .8em var(--mono); border: 1px solid var(--line); border-bottom-w
     <div class="mk-wrap">
       <div class="vp-card">
         <div class="mk-cats" id="mkCats">
-          <button data-v="todo" aria-pressed="true">Todos</button><button data-v="pantallas">💻 Pantallas</button><button data-v="tel">📱 Teléfono</button><button data-v="papel">📖 Libros y papel</button><button data-v="mias">⭐ Mis escenas</button><button data-v="favs">♥ Favoritos</button>
+          <button data-v="todo" aria-pressed="true">Todos</button><button data-v="pantallas">💻 Pantallas</button><button data-v="tel">📱 Teléfono</button><button data-v="papel">📖 Libros y papel</button><button data-v="mias">⭐ Escenas</button><button data-v="favs">♥ Favoritos</button>
         </div>
         <div class="mk-grid" id="mkGrid"></div>
         <div class="btn-row" style="margin:12px 0 0;align-items:center"><label class="btn sm" for="mkSceneFile" style="cursor:pointer">＋ Subir mi propia escena (foto)</label><input type="file" id="mkSceneFile" accept="image/*" hidden>
@@ -9185,6 +9185,17 @@ window.EDV_openClass = (() => {
     { id: "book", n: "Libro / planner", cat: "papel" }, { id: "journal", n: "Journal abierto", cat: "papel" }, { id: "cal", n: "Calendario de escritorio", cat: "papel" },
     { id: "marks", n: "Separadores", cat: "papel" },
   ];
+  // ⭐ Escenas de la casa: fotos de Eyre, ya con sus 4 esquinas marcadas (vienen en la carpeta mockups/)
+  const mkN = (W, H, pts) => pts.map(([x, y]) => [+(x / W).toFixed(4), +(y / H).toFixed(4)]);
+  const MK_HOUSE = [
+    { id: "h-laptop", name: "Laptop con peonías", src: "mockups/laptop-peonias.jpg", corners: mkN(1199, 1312, [[300, 230], [958, 225], [959, 641], [295, 645]]) },
+    { id: "h-tablet", name: "Tablet con flores", src: "mockups/tablet-flores.jpg", corners: mkN(1536, 1024, [[423, 196], [1188, 172], [1250, 703], [475, 748]]) },
+  ];
+  // el «Monitor» de la galería es el monitor rosado de Eyre
+  const MK_MON_Q = mkN(1536, 1024, [[128, 63], [1409, 63], [1409, 690], [127, 691]]);
+  let mkMonImg = null;
+  { const im = new Image(); im.onload = () => { mkMonImg = im; try { if (curView === "mockups") { mkRenderGrid(); mkDraw(0); } } catch {} }; im.src = "mockups/monitor-rosa.webp"; }
+  const MK_HOUSE_BGS = [{ id: "h-marmol", name: "Mármol con peonías", src: "mockups/fondo-marmol-peonias.jpg", mini: "mockups/fondo-marmol-peonias-mini.jpg" }];
   const mk = { id: "laptop", fmt: "45", bg: "none", sc: 1, ox: 0, oy: 0, bgImg: null, cat: "todo", zoom: 1, pan: 0.5, light: 1, img: null, vid: null, scenes: [], favs: new Set(), mark: null, raf: 0, recording: false, loaded: false };
   try { const o = JSON.parse(localStorage.getItem("edigital-mk") || "{}"); Object.assign(mk, { id: o.id || mk.id, fmt: o.fmt || mk.fmt, bg: o.v2 ? o.bg || mk.bg : "none" }); if (mk.bg === "photo") mk.bg = "none"; mk.favs = new Set(o.favs || []); } catch {}
   const mkSavePrefs = () => { try { localStorage.setItem("edigital-mk", JSON.stringify({ v2: 1, id: mk.id, fmt: mk.fmt, bg: mk.bg, favs: [...mk.favs] })); } catch {} };
@@ -9278,6 +9289,12 @@ window.EDV_openClass = (() => {
       return { q, island: [x, y + b + w * 0.07, w * 0.28, w * 0.075], r: w * 0.13 };
     };
     if (id === "laptop") return { quads: [laptop(cx, U * 0.66)] };
+    if (id === "monitor" && mkMonImg) { // tu monitor rosado (foto sin fondo)
+      const im = mkMonImg, w = U * 0.82, k = w / im.naturalWidth, hh = im.naturalHeight * k, x = cx - w / 2, y = tableY + 14 * S - hh;
+      mkShadow(c, cx, tableY + 12 * S, w * 0.5, 30 * S);
+      c.drawImage(im, x, y, w, hh);
+      return { quads: [MK_MON_Q.map(([qx, qy]) => [x + qx * w, y + qy * hh])] };
+    }
     if (id === "monitor") {
       const w = U * 0.62, mh = w * 0.6, y = tableY - 70 * S - mh;
       mkShadow(c, cx, tableY + 18 * S, w * 0.7, 30 * S);
@@ -9464,7 +9481,7 @@ window.EDV_openClass = (() => {
         const card = h("button", { class: "mk-card", "aria-pressed": String(m.id === mk.id), title: m.n, onclick: () => { mk.id = m.id; mkSavePrefs(); mkRenderSide(); mkRenderGrid(); mkDraw(0); } },
           h("img", { src: tc.toDataURL((m.scene && !m.scene.alpha) || (mk.bg !== "none") ? "image/jpeg" : "image/png", 0.8), alt: m.n }), h("span", { class: "nm" }, m.n),
           h("span", { class: "fav", role: "button", "aria-label": "Favorito", onclick: (e) => { e.stopPropagation(); mk.favs.has(m.id) ? mk.favs.delete(m.id) : mk.favs.add(m.id); mkSavePrefs(); mkRenderGrid(); } }, mk.favs.has(m.id) ? "♥" : "♡"));
-        if (m.scene) card.append(h("span", { class: "fav", style: "right:44px", role: "button", title: "Borrar esta escena", onclick: async (e) => { e.stopPropagation(); if (!confirm("¿Borrar esta escena tuya?")) return; await mkSceneDel(m.id); if (mk.id === m.id) mk.id = "laptop"; mkRenderGrid(); mkRenderSide(); mkDraw(0); } }, "🗑"));
+        if (m.scene && !m.scene.house) card.append(h("span", { class: "fav", style: "right:44px", role: "button", title: "Borrar esta escena", onclick: async (e) => { e.stopPropagation(); if (!confirm("¿Borrar esta escena tuya?")) return; await mkSceneDel(m.id); if (mk.id === m.id) mk.id = "laptop"; mkRenderGrid(); mkRenderSide(); mkDraw(0); } }, "🗑"));
         g.append(card);
       }
     }, 80);
@@ -9473,7 +9490,8 @@ window.EDV_openClass = (() => {
     document.querySelectorAll("#mkCats button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === mk.cat)));
     document.querySelectorAll("#mkFmt button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === mk.fmt)));
     const bb = $("mkBgs"); if (!bb.childElementCount) MK_BGS.forEach(([v, n, css]) => bb.append(h("button", { "data-v": v, title: n, "aria-label": n, style: `background:${css}`, onclick: () => { if (v === "photo") { $("mkBgFile").click(); return; } mk.bg = v; mkSavePrefs(); mkRenderSide(); mkRenderGrid(); mkDraw(0); } }, v === "photo" ? "🖼" : "")));
-    bb.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === mk.bg)));
+    if (!bb.querySelector("[data-house]")) MK_HOUSE_BGS.forEach((B) => bb.append(h("button", { "data-house": B.id, "data-v": "photo", title: B.name, "aria-label": B.name, style: `background:url(${B.mini}) center/cover`, onclick: async () => { const img = new Image(); img.src = B.src; try { await img.decode(); } catch { notify("No se pudo abrir ese fondo."); return; } mk.bgImg = img; mk.bg = "photo"; mk.bgHouse = B.id; mkRenderSide(); mkRenderGrid(); mkDraw(0); } })));
+    bb.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.house ? mk.bg === "photo" && mk.bgHouse === b.dataset.house : b.dataset.v === mk.bg && !(b.dataset.v === "photo" && mk.bgHouse))));
     const scn = mk.scenes.find((x) => x.id === mk.id); $("mkDrawnOpts").hidden = !!scn && !scn.alpha;
     $("mkDlVid").disabled = !mk.vid || mk.recording;
   }
@@ -9548,7 +9566,7 @@ window.EDV_openClass = (() => {
   }
   $("mkVid").onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) mkSetVideo(f); };
   $("mkFromApp").onclick = async () => { const f = await pickAppVideo("📂 Video para tu mockup"); if (f) mkSetVideo(f); };
-  $("mkBgFile").onchange = async (e) => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; const img = new Image(); img.src = URL.createObjectURL(f); try { await img.decode(); } catch { notify("No se pudo abrir esa foto."); return; } mk.bgImg = img; mk.bg = "photo"; mkRenderSide(); mkRenderGrid(); mkDraw(0); notify("🖼 Tu foto quedó de fondo. Arrastra el mockup y usa «Tamaño del mockup» para acomodarlo."); };
+  $("mkBgFile").onchange = async (e) => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; const img = new Image(); img.src = URL.createObjectURL(f); try { await img.decode(); } catch { notify("No se pudo abrir esa foto."); return; } mk.bgImg = img; mk.bg = "photo"; mk.bgHouse = null; mkRenderSide(); mkRenderGrid(); mkDraw(0); notify("🖼 Tu foto quedó de fondo. Arrastra el mockup y usa «Tamaño del mockup» para acomodarlo."); };
   $("mkScale").addEventListener("input", () => { mk.sc = +$("mkScale").value / 100; $("mkScaleOut").textContent = $("mkScale").value + "%"; mkDraw(0); });
   $("mkCenter").onclick = () => { mk.ox = mk.oy = 0; mkDraw(0); };
   // mover el mockup arrastrándolo (cuando no estás marcando esquinas)
@@ -9584,8 +9602,11 @@ window.EDV_openClass = (() => {
     const blob = new Blob(chunks, { type: mime.split(";")[0] }); anchorSave(blob, mkName() + (/mp4/.test(mime) ? ".mp4" : ".webm"));
     notify("🎬 Tu video con mockup se descargó.");
   };
+  async function mkHouseLoad() {
+    for (const H0 of MK_HOUSE) { const img = new Image(); img.src = H0.src; try { await img.decode(); } catch { continue; } mk.scenes.unshift(Object.assign({}, H0, { img, house: true, alpha: mkHasAlpha(img) })); }
+  }
   async function mkOpen() {
-    if (!mk.loaded) { mk.loaded = true; await mkScenesLoad(); if (!MK_LIST.find((x) => x.id === mk.id) && !mk.scenes.find((x) => x.id === mk.id)) mk.id = "laptop"; }
+    if (!mk.loaded) { mk.loaded = true; await mkScenesLoad(); await mkHouseLoad(); if (!MK_LIST.find((x) => x.id === mk.id) && !mk.scenes.find((x) => x.id === mk.id)) mk.id = "laptop"; }
     mkRenderSide(); mkRenderGrid(); mkLoop();
   }
   // ---------- 🗓 Calendario de publicaciones ----------
