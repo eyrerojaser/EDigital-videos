@@ -9458,7 +9458,7 @@ window.EDV_openClass = (() => {
     c.restore();
   }
   // --- pantalla
-  const mkSize = () => { const sc = mk.scenes.find((x) => x.id === mk.id); if (sc && sc.img && !sc.alpha) { const k = Math.min(1, 1920 / Math.max(sc.img.naturalWidth, sc.img.naturalHeight)); return [Math.round(sc.img.naturalWidth * k), Math.round(sc.img.naturalHeight * k)]; } return MK_FMT[mk.fmt] || MK_FMT["45"]; };
+  const mkSize = () => { const sc = mk.scenes.find((x) => x.id === mk.id); if (sc && sc.img && !sc.alpha) { const k = Math.min(1, 1920 / Math.max(sc.img.naturalWidth, sc.img.naturalHeight)); return [Math.round(sc.img.naturalWidth * k / 2) * 2, Math.round(sc.img.naturalHeight * k / 2) * 2]; } return MK_FMT[mk.fmt] || MK_FMT["45"]; };
   function mkDraw(t) {
     const cv = $("mkCanvas"), [W, H] = mkSize(); if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
     const c = cv.getContext("2d");
