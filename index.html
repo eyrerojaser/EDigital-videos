@@ -1242,7 +1242,8 @@ kbd { font: 500 .8em var(--mono); border: 1px solid var(--line); border-bottom-w
           <button class="btn sm primary" id="celOpen">1 · Abrir como celular</button>
           <button class="btn sm primary" id="celPick" disabled>2 · Elegir esa ventana para grabar</button>
         </div>
-        <p class="tip" id="celNext" hidden style="margin:6px 0 0">✓ Se abrió la ventana de celular. Ahora pulsa <b>2 · Grabar esa ventana</b>: en el cuadro que sale, en <b>Ventana</b>, elige la de tu página y pulsa <b>Compartir</b>.</p>
+        <label class="tip" style="display:flex;gap:6px;align-items:center;margin:6px 0 0;cursor:pointer"><input type="checkbox" id="celCrop" checked> Esconder la barra de arriba de la ventana (dirección y botones), para que se vea como un celular de verdad</label>
+        <p class="tip" id="celNext" hidden style="margin:6px 0 0">✓ Se abrió la ventana de celular. Ahora pulsa <b>2 · Elegir esa ventana para grabar</b>: en el cuadro que sale, en <b>Ventana</b>, elige la de tu página y pulsa <b>Compartir</b>.</p>
       </div>
       <div class="row">
         <div class="row-head"><label for="camToggle">Cámara</label><span class="switch"><input type="checkbox" id="camToggle" role="switch"><span></span></span></div>
@@ -3207,7 +3208,18 @@ window.EDV_openClass = (() => {
     const h = cam.size * H;
     return { w: cam.shape === "circle" ? h : h * 4 / 3, h };
   }
-  const screenReady = () => screenStream && frameOf(screenVideo);
+  // Ventana en forma de celular: se recorta la barra de arriba (título y dirección) para que parezca un celular
+  let celChromeFrac = 0, celShared = false, cropCv = null;
+  const screenReady = () => {
+    const f = screenStream && frameOf(screenVideo);
+    if (!f || !celShared || !celChromeFrac || screenSurface !== "window" || !$("celCrop").checked) return f;
+    const top = Math.round(f.h * celChromeFrac), h = f.h - top;
+    if (h < 50) return f;
+    if (!cropCv) cropCv = document.createElement("canvas");
+    if (cropCv.width !== f.w || cropCv.height !== h) { cropCv.width = f.w; cropCv.height = h; }
+    cropCv.getContext("2d").drawImage(f.img, 0, top, f.w, h, 0, 0, f.w, h);
+    return { img: cropCv, w: f.w, h };
+  };
   // Tu cámara: si el fondo virtual está activo, se usa la imagen ya procesada (tú sin tu fondo real)
   const rawCamFrame = () => (vbg.bmp && scene.vbg !== "none" && camStream ? { img: vbg.bmp, w: vbg.bmp.width, h: vbg.bmp.height } : frameOf(camVideo));
   // ✨ Mejor luz: mide qué tan oscura está tu cámara y la aclara (brillo, contraste suave y colores más vivos)
@@ -3428,13 +3440,21 @@ window.EDV_openClass = (() => {
     // se abre encima de la vista negra del medio: así no tapa ni «Grabar» (abajo a la izquierda) ni «2 · Grabar esa ventana» (a la derecha)
     let left = (screen.availLeft || 0) + 70;
     try { const r = $("canvas").getBoundingClientRect(), bx = window.screenX + (window.outerWidth - window.innerWidth) / 2; left = Math.round(bx + r.left + r.width / 2 - w / 2 + 60); } catch {}
-    const win = window.open(u, "edigital-celular", `popup=yes,width=${w},height=${h},left=${left},top=20`); celWin = win;
+    const win = window.open("about:blank", "edigital-celular", `popup=yes,width=${w},height=${h},left=${left},top=20`); celWin = win;
+    if (win) {
+      // mientras está en blanco (misma página) se mide la barra de arriba de la ventana; luego se carga tu página
+      setTimeout(() => {
+        try { const ch = win.outerHeight - win.innerHeight; celChromeFrac = ch > 20 && ch < 200 ? ch / win.outerHeight : 0.075; } catch { celChromeFrac = 0.075; }
+        try { win.location.href = u; } catch {}
+      }, 250);
+    }
     if (!win) { notify("El navegador bloqueó la ventana. Permite las ventanas emergentes para esta página (ícono en la barra de direcciones) y vuelve a tocar el botón."); return; }
     $("celNext").hidden = false; $("celPick").disabled = false;
-    notify("📱 Listo el paso 1. Paso 2: toca «2 · Grabar esa ventana». Chrome te muestra un cuadro para escoger: ahí toca la ventanita de tu página (la que tiene forma de celular) y luego «Compartir». Ese cuadro no es otra ventana de celular: es Chrome preguntando qué grabar.");
+    notify("📱 Listo el paso 1. Paso 2: toca «2 · Elegir esa ventana para grabar». Chrome te muestra un cuadro para escoger: ahí toca la ventanita de tu página (la que tiene forma de celular) y luego «Compartir». Ese cuadro no es otra ventana de celular: es Chrome preguntando qué grabar.");
     setTimeout(() => { try { $("celPick").scrollIntoView({ behavior: "smooth", block: "center" }); $("celPick").classList.add("glow"); setTimeout(() => $("celPick").classList.remove("glow"), 6000); } catch {} }, 300);
   };
-  $("celPick").onclick = () => pickScreen("window");
+  $("celPick").onclick = async () => { await pickScreen("window"); celShared = !!(celWin && !celWin.closed && screenStream && screenSurface === "window"); };
+  $("btnScreen").addEventListener("click", () => { celShared = false; });
   function drawVertical(W, H) {
     bubble = null;
     const sf = screenReady(), cam = camReady();
