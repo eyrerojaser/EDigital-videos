@@ -1228,6 +1228,10 @@ kbd { font: 500 .8em var(--mono); border: 1px solid var(--line); border-bottom-w
       <div class="row">
         <div class="row-head">Pantalla <button class="btn" id="btnScreen" style="padding:6px 11px">Elegir pantalla</button></div>
         <span class="screen-name" id="screenName">Ninguna seleccionada</span>
+        <div id="sysAudBox" hidden style="margin-top:6px">
+          <button class="btn sm" id="sysAudBtn">🔊 Grabar también el sonido de la página</button>
+          <p class="tip" style="margin:4px 0 0">Chrome no graba el sonido de una <b>ventana</b> (audios, música de tu app). Toca aquí, elige <b>«Toda la pantalla»</b> y activa <b>«Compartir también el audio del sistema»</b>. Solo se toma el sonido; la imagen sigue siendo tu ventana.</p>
+        </div>
         <p class="tip" id="screenHint" hidden style="margin:6px 0 0"></p>
       </div>
       <div class="voice-card cel-box" id="celBox" hidden>
@@ -2277,6 +2281,34 @@ window.EDV_openClass = (() => {
       micSrc.connect(analyser);
     }
   }
+  // Sonido de la computadora aparte: una ventana compartida no trae sonido en Chrome
+  let sysAud = null, sysSrc = null;
+  function stopSysAud() {
+    try { if (sysSrc) sysSrc.disconnect(); } catch {}
+    sysSrc = null;
+    if (sysAud) { sysAud.getTracks().forEach((t) => t.stop()); sysAud = null; }
+    try { $("sysAudBtn").textContent = "🔊 Grabar también el sonido de la página"; } catch {}
+  }
+  async function pickSysAudio() {
+    ensureAudio();
+    let s;
+    try { s = await navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: "monitor" }, audio: { suppressLocalAudioPlayback: false }, systemAudio: "include", selfBrowserSurface: "exclude", surfaceSwitching: "exclude" }); }
+    catch (e) { if (e.name !== "AbortError" && e.name !== "NotAllowedError") notify(screenError(e)); return; }
+    if (!s.getAudioTracks().length) {
+      s.getTracks().forEach((t) => t.stop());
+      notify("No llegó sonido. Vuelve a tocar «🔊 Grabar también el sonido», elige «Toda la pantalla» y activa el interruptor «Compartir también el audio del sistema» (abajo a la izquierda del cuadro).");
+      return;
+    }
+    stopSysAud();
+    sysAud = s;
+    s.getVideoTracks().forEach((t) => (t.enabled = false)); // solo queremos el sonido
+    s.getAudioTracks()[0].addEventListener("ended", stopSysAud);
+    sysSrc = ac.createMediaStreamSource(new MediaStream(s.getAudioTracks()));
+    sysSrc.connect(dest);
+    $("sysAudBtn").textContent = "✓ Sonido de la página activado";
+    notify("🔊 Listo: ahora se graba el sonido de tu página (audios del espejo, música…) además de tu voz. Toca «Hide» en la barrita de abajo para esconderla.");
+  }
+  $("sysAudBtn").onclick = pickSysAudio;
   function connectScreenAudio() {
     ensureAudio();
     if (screenSrc) { screenSrc.disconnect(); screenSrc = null; }
@@ -3077,6 +3109,7 @@ window.EDV_openClass = (() => {
     screenStream = null; screenVideo.srcObject = null; screenSurface = ""; screenMuted = false;
     connectScreenAudio();
     $("screenName").textContent = "Ninguna seleccionada";
+    $("sysAudBox").hidden = true; stopSysAud();
     $("btnScreen").textContent = "Elegir pantalla";
     screenHint("");
     updateUI();
@@ -3120,6 +3153,7 @@ window.EDV_openClass = (() => {
     }
     screenStream = s;
     const track = s.getVideoTracks()[0];
+    try { track.contentHint = "detail"; } catch {}
     track.addEventListener("ended", onScreenEnded);
     screenMuted = track.muted;
     track.addEventListener("mute", () => { screenMuted = true; updateUI(); });
@@ -3131,6 +3165,7 @@ window.EDV_openClass = (() => {
     screenSurface = track.getSettings().displaySurface || "";
     const kindLabel = screenSurface === "monitor" ? "Pantalla completa" : screenSurface === "window" ? "Ventana" : screenSurface === "browser" ? "Pestaña" : "Compartiendo";
     $("screenName").textContent = `${kindLabel}${s.getAudioTracks().length ? " · con sonido" : ""}`;
+    $("sysAudBox").hidden = !!s.getAudioTracks().length;
     $("btnScreen").textContent = "Cambiar";
     screenHint(
       screenSurface === "window" ? "Mientras grabas, no minimices esa ventana: si la minimizas, el video se queda quieto hasta que la vuelvas a abrir. Para pasar de un programa a otro, usa «Pantalla completa»." :
@@ -4081,13 +4116,14 @@ window.EDV_openClass = (() => {
     if (!canRecord()) { status = "idle"; updateUI(); return; }
     const ct = canvasTrack(canvas);
     recTrack = ct.track; recPush = ct.push; stalls = 0; stallMs = 0; lastDrawAt = 0;
+    try { if (screenStream) recTrack.contentHint = "detail"; } catch {} // letras de pantalla: prioriza nitidez
     const stream = new MediaStream([recTrack, ...dest.stream.getAudioTracks()]);
     const mimeType = pickMime();
     const pixels = canvas.width * canvas.height;
     try {
       recorder = new MediaRecorder(stream, {
         mimeType,
-        videoBitsPerSecond: pixels > 1500000 ? 6000000 : 3500000,
+        videoBitsPerSecond: pixels > 1500000 ? 10000000 : 5000000,
         audioBitsPerSecond: 128000,
       });
     } catch (e) {
