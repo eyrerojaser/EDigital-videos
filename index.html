@@ -9194,7 +9194,8 @@ window.EDV_openClass = (() => {
   ];
   // el «Monitor» de la galería es el monitor rosado de Eyre
   const MK_MON_Q = mkN(1536, 1024, [[128, 63], [1409, 63], [1409, 690], [127, 691]]);
-  let mkMonImg = null, mkPhoneImg = null, mkOver = null;
+  let mkMonImg = null, mkPhoneImg = null, mkBookImg = null, mkOver = null;
+  { const im = new Image(); im.onload = () => { mkBookImg = im; try { if (curView === "mockups") { mkRenderGrid(); mkDraw(0); } } catch {} }; im.src = "mockups/libro-blanco.webp"; }
   { const im = new Image(); im.onload = () => { mkPhoneImg = im; try { if (curView === "mockups") { mkRenderGrid(); mkDraw(0); } } catch {} }; im.src = "mockups/phone-rosa.webp"; }
   { const im = new Image(); im.onload = () => { mkMonImg = im; try { if (curView === "mockups") { mkRenderGrid(); mkDraw(0); } } catch {} }; im.src = "mockups/monitor-rosa.webp"; }
   const MK_HOUSE_BGS = [
@@ -9328,6 +9329,14 @@ window.EDV_openClass = (() => {
       const pw = U * 0.29; c.fillStyle = "#F4ECE8"; mkShadow(c, cx, tableY + 50 * S, pw * 2.2, 40 * S); c.beginPath(); c.ellipse(cx, tableY + 30 * S, pw * 1.05, 34 * S, 0, 0, Math.PI * 2); c.fill();
       c.fillStyle = "#E6DAD5"; c.fillRect(cx - pw * 1.05, tableY + 30 * S, pw * 2.1, 26 * S); c.fillStyle = "#F7F0EC"; c.beginPath(); c.ellipse(cx, tableY + 30 * S, pw * 1.05, 34 * S, 0, 0, Math.PI * 2); c.fill();
       const P = phone(cx, tableY + 26 * S, pw); return { quads: [P.q], phones: [P] };
+    }
+    if (id === "book" && mkBookImg) { // libro de tapa dura (foto): tu diseño va en la portada, con la luz y las sombras del libro encima
+      const im = mkBookImg, w = U * 0.4, k = w / im.naturalWidth, hh = im.naturalHeight * k, X = cx - w / 2, Y = tableY + 20 * S - hh;
+      mkShadow(c, cx, tableY + 22 * S, w * 1.25, 36 * S);
+      c.drawImage(im, X, Y, w, hh);
+      const q = rq(X + 106 * k, Y + 49 * k, (1059 - 106) * k, (1386 - 49) * k);
+      (mkOver || (mkOver = [])).push([im, X, Y, w, hh, "multiply", q]);
+      return { quads: [q], cover: "photo" };
     }
     if (id === "book") {
       const w = U * 0.44, bh = w * 1.38, x = cx + 20 * S, y = tableY + 20 * S - bh;
@@ -9463,9 +9472,10 @@ window.EDV_openClass = (() => {
       if (!D.cover && !D.spread && !D.tile) mkGloss(c, q);
     });
     if (D.spread) { const [x, y, jh] = D.crease, g = c.createLinearGradient(x - 40 * S, 0, x + 40 * S, 0); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(0.5, "rgba(60,40,45,.28)"); g.addColorStop(1, "rgba(0,0,0,0)"); c.fillStyle = g; c.fillRect(x - 40 * S, y, 80 * S, jh + 10 * S); }
-    if (D.cover) { const q = D.quads[0], g = c.createLinearGradient(q[0][0], 0, q[0][0] + 40 * S, 0); g.addColorStop(0, "rgba(0,0,0,.25)"); g.addColorStop(1, "rgba(0,0,0,0)"); c.fillStyle = g; c.fillRect(q[0][0], q[0][1], 40 * S, q[3][1] - q[0][1]); }
+    if (D.cover === true) { const q = D.quads[0], g = c.createLinearGradient(q[0][0], 0, q[0][0] + 40 * S, 0); g.addColorStop(0, "rgba(0,0,0,.25)"); g.addColorStop(1, "rgba(0,0,0,0)"); c.fillStyle = g; c.fillRect(q[0][0], q[0][1], 40 * S, q[3][1] - q[0][1]); }
     for (const P of D.phones || []) { if (!P.island) continue; const [ix, iy, iw, ih] = P.island; c.fillStyle = "#0B0A0B"; roundRect(c, ix - iw / 2, iy, iw, ih, ih / 2); c.fill(); }
-    for (const [im, X, Y, ww, hh] of mkOver || []) c.drawImage(im, X, Y, ww, hh); // marcos de foto encima de tu contenido
+    for (const [im, X, Y, ww, hh, op, cq] of mkOver || []) { // marcos de foto encima de tu contenido
+      c.save(); if (cq) { c.beginPath(); c.rect(cq[0][0], cq[0][1], cq[1][0] - cq[0][0], cq[3][1] - cq[0][1]); c.clip(); } if (op) c.globalCompositeOperation = op; c.drawImage(im, X, Y, ww, hh); c.restore(); }
     mkOver = null;
     c.restore();
     c.filter = mk.light !== 1 ? `brightness(${mk.light})` : "none";
