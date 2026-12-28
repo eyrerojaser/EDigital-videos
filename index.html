@@ -1077,7 +1077,7 @@ kbd { font: 500 .8em var(--mono); border: 1px solid var(--line); border-bottom-w
           <div class="seg" id="mkFmt" style="margin-bottom:8px"><button data-v="45" aria-pressed="true">4:5 post</button><button data-v="11">1:1</button><button data-v="916">9:16 historia</button><button data-v="169">16:9</button></div>
           <span class="row-head">Fondo</span>
           <div class="mk-bgs" id="mkBgs"></div>
-          <input type="file" id="mkBgFile" accept="image/*" hidden>
+          <input type="file" id="mkBgFile" accept="image/*" multiple hidden>
           <details style="margin-top:8px"><summary style="cursor:pointer;font-size:.85rem">Decoración (opcional)</summary>
           <div class="btn-row" style="margin:6px 0 0;gap:10px"><label class="check"><input type="checkbox" id="mkFlores"> 🌸 Peonías</label><label class="check"><input type="checkbox" id="mkVela"> 🕯 Vela</label><label class="check"><input type="checkbox" id="mkTaza"> ☕ Taza dorada</label></div></details>
         </div>
@@ -9494,15 +9494,16 @@ window.EDV_openClass = (() => {
   function mkRenderSide() {
     document.querySelectorAll("#mkCats button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === mk.cat)));
     document.querySelectorAll("#mkFmt button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === mk.fmt)));
-    const bb = $("mkBgs"); if (!bb.childElementCount) MK_BGS.forEach(([v, n, css]) => bb.append(h("button", { "data-v": v, title: n, "aria-label": n, style: `background:${css}`, onclick: () => { if (v === "photo") { $("mkBgFile").click(); return; } mk.bg = v; mkSavePrefs(); mkRenderSide(); mkRenderGrid(); mkDraw(0); } }, v === "photo" ? "🖼" : "")));
+    const bb = $("mkBgs"); if (!bb.childElementCount) MK_BGS.forEach(([v, n, css]) => bb.append(h("button", { "data-v": v, title: v === "photo" ? "＋ Agregar mis fondos (puedes elegir varios)" : n, "aria-label": n, style: `background:${css}`, onclick: () => { if (v === "photo") { $("mkBgFile").click(); return; } mk.bg = v; mkSavePrefs(); mkRenderSide(); mkRenderGrid(); mkDraw(0); } }, v === "photo" ? "＋" : "")));
     if (!bb.querySelector("[data-house]")) MK_HOUSE_BGS.forEach((B) => bb.append(h("button", { "data-house": B.id, "data-v": "photo", title: B.name, "aria-label": B.name, style: `background:url(${B.mini}) center/cover`, onclick: async () => { const img = new Image(); img.src = B.src; try { await img.decode(); } catch { notify("No se pudo abrir ese fondo."); return; } mk.bgImg = img; mk.bg = "photo"; mk.bgHouse = B.id; mkRenderSide(); mkRenderGrid(); mkDraw(0); } })));
+    mkRenderMyBgs();
     bb.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.house ? mk.bg === "photo" && mk.bgHouse === b.dataset.house : b.dataset.v === mk.bg && !(b.dataset.v === "photo" && mk.bgHouse))));
     const scn = mk.scenes.find((x) => x.id === mk.id); $("mkDrawnOpts").hidden = !!scn && !scn.alpha; $("mkSZRow").hidden = !(scn && !scn.alpha);
     $("mkDlVid").disabled = !mk.vid || mk.recording;
   }
   // --- tus escenas propias (IndexedDB)
   let mkDb = null;
-  const mkIdb = () => mkDb ? Promise.resolve(mkDb) : new Promise((res, rej) => { const r = indexedDB.open("edigital-mockups", 1); r.onupgradeneeded = () => r.result.createObjectStore("scenes", { keyPath: "id" }); r.onsuccess = () => { mkDb = r.result; res(mkDb); }; r.onerror = () => rej(r.error); });
+  const mkIdb = () => mkDb ? Promise.resolve(mkDb) : new Promise((res, rej) => { const r = indexedDB.open("edigital-mockups", 2); r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains("scenes")) d.createObjectStore("scenes", { keyPath: "id" }); if (!d.objectStoreNames.contains("bgs")) d.createObjectStore("bgs", { keyPath: "id" }); }; r.onsuccess = () => { mkDb = r.result; res(mkDb); }; r.onerror = () => rej(r.error); });
   // ¿la foto de la escena tiene fondo transparente? (mira las orillas)
   function mkHasAlpha(img) {
     try { const cv = document.createElement("canvas"); cv.width = 64; cv.height = 64; const c = cv.getContext("2d"); c.drawImage(img, 0, 0, 64, 64); const d = c.getImageData(0, 0, 64, 64).data;
@@ -9571,7 +9572,36 @@ window.EDV_openClass = (() => {
   }
   $("mkVid").onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) mkSetVideo(f); };
   $("mkFromApp").onclick = async () => { const f = await pickAppVideo("📂 Video para tu mockup"); if (f) mkSetVideo(f); };
-  $("mkBgFile").onchange = async (e) => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; const img = new Image(); img.src = URL.createObjectURL(f); try { await img.decode(); } catch { notify("No se pudo abrir esa foto."); return; } mk.bgImg = img; mk.bg = "photo"; mk.bgHouse = null; mkRenderSide(); mkRenderGrid(); mkDraw(0); notify("🖼 Tu foto quedó de fondo. Arrastra el mockup y usa «Tamaño del mockup» para acomodarlo."); };
+  // 🖼 tus fondos se guardan en esta computadora y quedan como cuadritos en «Fondo»
+  mk.myBgs = [];
+  async function mkBgsLoad() {
+    try { const db = await mkIdb(); const all = await new Promise((res) => { const q = db.transaction("bgs").objectStore("bgs").getAll(); q.onsuccess = () => res(q.result || []); q.onerror = () => res([]); });
+      all.sort((a, b) => a.created - b.created); for (const B of all) mk.myBgs.push(Object.assign(B, { url: URL.createObjectURL(B.blob) })); } catch {}
+  }
+  async function mkUseBg(B) { const img = new Image(); img.src = B.url || B.src; try { await img.decode(); } catch { notify("No se pudo abrir ese fondo."); return; } mk.bgImg = img; mk.bg = "photo"; mk.bgHouse = B.id; mkRenderSide(); mkRenderGrid(); mkDraw(0); }
+  function mkRenderMyBgs() {
+    const bb = $("mkBgs"); bb.querySelectorAll("[data-mine]").forEach((x) => x.remove());
+    const addBtn = bb.querySelector("[data-v='photo']:not([data-house])");
+    for (const B of mk.myBgs) {
+      const btn = h("button", { "data-house": B.id, "data-mine": "1", "data-v": "photo", title: "Mi fondo · clic derecho para borrarlo", "aria-label": "Mi fondo", style: `background:url(${B.url}) center/cover`, onclick: () => mkUseBg(B),
+        oncontextmenu: async (e) => { e.preventDefault(); if (!confirm("¿Borrar este fondo?")) return; mk.myBgs = mk.myBgs.filter((x) => x !== B); try { const db = await mkIdb(); db.transaction("bgs", "readwrite").objectStore("bgs").delete(B.id); } catch {} if (mk.bgHouse === B.id) { mk.bg = "none"; mk.bgHouse = null; } mkRenderSide(); mkDraw(0); } });
+      bb.insertBefore(btn, addBtn);
+    }
+  }
+  $("mkBgFile").onchange = async (e) => {
+    const fs = [...e.target.files]; e.target.value = ""; if (!fs.length) return; let last = null;
+    for (const f of fs) {
+      const img = new Image(); img.src = URL.createObjectURL(f); try { await img.decode(); } catch { continue; }
+      // se guarda en tamaño cómodo (máximo 1920 de lado) para no llenar la computadora
+      const k = Math.min(1, 1920 / Math.max(img.naturalWidth, img.naturalHeight)), cv = document.createElement("canvas"); cv.width = Math.round(img.naturalWidth * k); cv.height = Math.round(img.naturalHeight * k); cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+      const blob = await new Promise((r) => cv.toBlob(r, "image/jpeg", 0.9)), B = { id: "b" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), created: Date.now(), blob };
+      try { const db = await mkIdb(); db.transaction("bgs", "readwrite").objectStore("bgs").put(B); } catch {}
+      B.url = URL.createObjectURL(blob); mk.myBgs.push(B); last = B;
+    }
+    if (!last) { notify("No se pudo abrir esa foto."); return; }
+    await mkUseBg(last);
+    notify(fs.length > 1 ? `🖼 Guardé ${fs.length} fondos. Quedaron como cuadritos en «Fondo».` : "🖼 Tu fondo quedó guardado como un cuadrito en «Fondo». Clic derecho sobre él para borrarlo.");
+  };
   $("mkScale").addEventListener("input", () => { mk.sc = +$("mkScale").value / 100; $("mkScaleOut").textContent = $("mkScale").value + "%"; mkDraw(0); });
   $("mkCenter").onclick = () => { mk.ox = mk.oy = 0; mkDraw(0); };
   // mover el mockup arrastrándolo (cuando no estás marcando esquinas)
@@ -9612,7 +9642,7 @@ window.EDV_openClass = (() => {
     for (const H0 of MK_HOUSE) { const img = new Image(); img.src = H0.src; try { await img.decode(); } catch { continue; } mk.scenes.unshift(Object.assign({}, H0, { img, house: true, alpha: mkHasAlpha(img) })); }
   }
   async function mkOpen() {
-    if (!mk.loaded) { mk.loaded = true; await mkScenesLoad(); await mkHouseLoad(); if (!MK_LIST.find((x) => x.id === mk.id) && !mk.scenes.find((x) => x.id === mk.id)) mk.id = "laptop"; }
+    if (!mk.loaded) { mk.loaded = true; await mkScenesLoad(); await mkHouseLoad(); await mkBgsLoad(); if (!MK_LIST.find((x) => x.id === mk.id) && !mk.scenes.find((x) => x.id === mk.id)) mk.id = "laptop"; }
     mkRenderSide(); mkRenderGrid(); mkLoop();
   }
   // ---------- 🗓 Calendario de publicaciones ----------
