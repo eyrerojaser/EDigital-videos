@@ -3787,7 +3787,11 @@ window.EDV_openClass = (() => {
   const inBubble = (p) => bubble && p.x >= bubble.x && p.x <= bubble.x + bubble.w && p.y >= bubble.y && p.y <= bubble.y + bubble.h;
   canvas.addEventListener("pointerdown", (e) => {
     const p = toCanvas(e);
-    if (!inBubble(p)) return;
+    if (!inBubble(p)) {
+      // el espejo no se puede tocar: te llevo a la ventana de tu página, que es donde se trabaja
+      try { if (celWin && !celWin.closed && screenStream) { celWin.focus(); notify("👆 Esto es solo el espejo (una foto en vivo). Para moverte en tu página usa la ventana con forma de celular que acabo de traer al frente."); } } catch {}
+      return;
+    }
     drag = { dx: p.x - (bubble.x + bubble.w / 2), dy: p.y - (bubble.y + bubble.h / 2) };
     canvas.setPointerCapture(e.pointerId);
     canvas.style.cursor = "grabbing";
