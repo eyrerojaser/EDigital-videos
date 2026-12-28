@@ -1236,7 +1236,7 @@ kbd { font: 500 .8em var(--mono); border: 1px solid var(--line); border-bottom-w
         <input type="text" id="celUrl" placeholder="Dirección, por ejemplo timebettercalendar.netlify.app" aria-label="Dirección de la página">
         <div class="btn-row" style="margin-top:6px">
           <button class="btn sm primary" id="celOpen">1 · Abrir como celular</button>
-          <button class="btn sm primary" id="celPick" disabled>2 · Grabar esa ventana</button>
+          <button class="btn sm primary" id="celPick" disabled>2 · Elegir esa ventana para grabar</button>
         </div>
         <p class="tip" id="celNext" hidden style="margin:6px 0 0">✓ Se abrió la ventana de celular. Ahora pulsa <b>2 · Grabar esa ventana</b>: en el cuadro que sale, en <b>Ventana</b>, elige la de tu página y pulsa <b>Compartir</b>.</p>
       </div>
@@ -3102,7 +3102,7 @@ window.EDV_openClass = (() => {
     let s;
     try {
       // «window»: el cuadro del navegador se abre directo en la lista de ventanas
-      s = await navigator.mediaDevices.getDisplayMedia(prefer === "window" ? { ...DISPLAY_FULL, video: { ...DISPLAY_FULL.video, displaySurface: "window", width: { ideal: 1920 }, height: { ideal: 1920 } } } : DISPLAY_FULL);
+      s = await navigator.mediaDevices.getDisplayMedia(prefer === "window" ? { ...DISPLAY_FULL, video: { ...DISPLAY_FULL.video, displaySurface: "window", width: { ideal: 1920 }, height: { ideal: 1920 } }, selfBrowserSurface: "exclude" } : DISPLAY_FULL);
     } catch (e) {
       if (e.name === "AbortError") return;
       if (e.name === "NotAllowedError" && !/system/i.test(e.message || "")) {
@@ -3396,7 +3396,7 @@ window.EDV_openClass = (() => {
     const win = window.open(u, "edigital-celular", `popup=yes,width=${w},height=${h},left=${left},top=20`);
     if (!win) { notify("El navegador bloqueó la ventana. Permite las ventanas emergentes para esta página (ícono en la barra de direcciones) y vuelve a tocar el botón."); return; }
     $("celNext").hidden = false; $("celPick").disabled = false;
-    notify("📱 Se abrió tu página en forma de celular. Ahora toca «2 · Grabar esa ventana» (aquí a la derecha), elige la pestaña «Ventana», escoge la de tu página y toca «Compartir».");
+    notify("📱 Listo el paso 1. Paso 2: toca «2 · Grabar esa ventana». Chrome te muestra un cuadro para escoger: ahí toca la ventanita de tu página (la que tiene forma de celular) y luego «Compartir». Ese cuadro no es otra ventana de celular: es Chrome preguntando qué grabar.");
     setTimeout(() => { try { $("celPick").scrollIntoView({ behavior: "smooth", block: "center" }); $("celPick").classList.add("glow"); setTimeout(() => $("celPick").classList.remove("glow"), 6000); } catch {} }, 300);
   };
   $("celPick").onclick = () => pickScreen("window");
