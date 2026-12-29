@@ -9493,6 +9493,23 @@ window.EDV_openClass = (() => {
   }
   const mkGloss = (c, q) => { c.save(); c.beginPath(); c.moveTo(q[0][0], q[0][1]); for (const p of q.slice(1)) c.lineTo(p[0], p[1]); c.closePath(); c.clip(); const g = c.createLinearGradient(q[0][0], q[0][1], q[2][0], q[2][1]); g.addColorStop(0, "rgba(255,255,255,.16)"); g.addColorStop(0.45, "rgba(255,255,255,0)"); c.fillStyle = g; c.fill(); c.restore(); };
   // --- dibuja un mockup completo
+  // alto real del aparato (arriba y abajo), para centrarlo en el medio y que al agrandarlo crezca parejo
+  const mkBoxCache = new Map();
+  function mkBox(id, W, H, tableY, S) {
+    const key = `${id}|${W}|${H}|${Math.round(tableY)}|${!!mkMonImg}${!!mkPhoneImg}${!!mkBookImg}`;
+    if (mkBoxCache.has(key)) return mkBoxCache.get(key);
+    const k = 0.25, cv = document.createElement("canvas"); cv.width = Math.max(2, Math.round(W * k)); cv.height = Math.max(2, Math.round(H * k));
+    const c = cv.getContext("2d"), keep = mkOver; mkOver = null; c.scale(k, k);
+    let D; try { D = mkDevice(c, id, W, H, tableY, S); } catch { mkOver = keep; return null; }
+    c.fillStyle = "#000"; D.quads.forEach((q) => { c.beginPath(); q.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); c.fill(); });
+    for (const [im, X, Y, ww, hh] of mkOver || []) c.drawImage(im, X, Y, ww, hh);
+    mkOver = keep;
+    const d = c.getImageData(0, 0, cv.width, cv.height).data; let top = -1, bot = -1;
+    for (let y = 0; y < cv.height && top < 0; y++) for (let x = 0; x < cv.width; x++) if (d[(y * cv.width + x) * 4 + 3] > 90) { top = y; break; }
+    for (let y = cv.height - 1; y >= 0 && bot < 0; y--) for (let x = 0; x < cv.width; x++) if (d[(y * cv.width + x) * 4 + 3] > 90) { bot = y; break; }
+    const r = top < 0 ? null : { top: top / k, bot: (bot + 1) / k };
+    mkBoxCache.set(key, r); return r;
+  }
   function mkRender(c, W, H, id, t, small) {
     // en la galería (miniaturas) va la pantalla vacía; tu foto o video solo sale en el mockup que elegiste
     const sc = mk.scenes.find((x) => x.id === id), src = (!small && mkSrc()) || mkPlaceholder();
@@ -9528,7 +9545,10 @@ window.EDV_openClass = (() => {
     // tu mockup se puede mover (arrastrándolo) y agrandar
     const tall = id === "phone" || id === "phone2" || id === "book" || id === "marks"; // en horizontal, lo alto se achica para que quepa
     const sc0 = mk.sc * (bare ? (id === "combo" || id === "marks" || id === "journal" ? 1.05 : 1.22) : 1) * (W > H && tall ? 0.72 : 1);
-    c.save(); c.translate(W / 2 + mk.ox * W, tableY + mk.oy * H); c.scale(sc0, sc0); c.translate(-W / 2, -tableY);
+    // sin mesa dibujada (sin fondo o con tu foto): el aparato va al medio y crece parejo hacia arriba y abajo
+    const box = bare ? mkBox(id, W, H, tableY, S) : null;
+    const ay = box ? (box.top + box.bot) / 2 : tableY, ty = box ? H * 0.52 : tableY;
+    c.save(); c.translate(W / 2 + mk.ox * W, ty + mk.oy * H); c.scale(sc0, sc0); c.translate(-W / 2, -ay);
     mkOver = null;
     const D = mkDevice(c, id, W, H, tableY, S);
     D.quads.forEach((q, i) => {
@@ -9659,7 +9679,11 @@ window.EDV_openClass = (() => {
   function mkSetVideo(f) {
     if (mk.vid) { mk.vid.pause(); URL.revokeObjectURL(mk.vid.src); }
     const v = document.createElement("video"); v.src = URL.createObjectURL(f); v.muted = true; v.loop = true; v.playsInline = true; v.preload = "auto";
-    v.onloadeddata = () => { mk.vid = v; v.play().catch(() => {}); mkRenderSide(); mkRenderGrid(); mkLoop(); };
+    v.onloadeddata = () => {
+      mk.vid = v; v.play().catch(() => {}); mkRenderSide(); mkRenderGrid(); mkLoop();
+      // videos del iPhone en formato HEVC: a veces la computadora oye el sonido pero no puede mostrar la imagen
+      setTimeout(() => { let fr = 1; try { fr = v.getVideoPlaybackQuality().totalVideoFrames; } catch {} if (mk.vid === v && (!v.videoWidth || (!fr && !v.paused))) notify("⚠️ Esta computadora no puede mostrar la imagen de ese video (pasa con videos del iPhone en formato HEVC). En el iPhone ve a Ajustes › Cámara › Formatos y elige «Más compatible» y graba de nuevo."); }, 1500);
+    };
     v.onerror = () => notify("No se pudo abrir ese video. Prueba con un MP4 o WebM.");
   }
   $("mkVid").onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) mkSetVideo(f); };
@@ -9724,8 +9748,10 @@ window.EDV_openClass = (() => {
     rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     const len = Math.min(60, v.duration || 10); v.loop = false; v.currentTime = 0; await v.play().catch(() => {}); mkLoop();
     rec.start(250); const t0 = performance.now();
+    // si cambias de pestaña mientras se crea, se sigue dibujando (sin esto el video saldría congelado)
+    const bgTick = setInterval(() => { if (document.hidden) mkDraw(performance.now() / 1000); }, 33);
     await new Promise((res) => { const tick = () => { const el = (performance.now() - t0) / 1000; btn.textContent = `⏺ Creando… ${Math.floor(el)} de ${Math.round(len)} s`; if (v.ended || el >= len) return res(); setTimeout(tick, 250); }; tick(); });
-    rec.stop(); await new Promise((r) => (rec.onstop = r));
+    clearInterval(bgTick); rec.stop(); await new Promise((r) => (rec.onstop = r));
     v.muted = true; v.loop = true; v.play().catch(() => {}); mk.recording = false; btn.textContent = "⬇ Descargar video"; mkRenderSide();
     const blob = new Blob(chunks, { type: mime.split(";")[0] }); anchorSave(blob, mkName() + (/mp4/.test(mime) ? ".mp4" : ".webm"));
     notify("🎬 Tu video con mockup se descargó.");
