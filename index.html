@@ -8122,11 +8122,11 @@ window.EDV_openClass = (() => {
     $("edStatus").textContent = "Creando el video final…";
     edGain.gain.value = 0;
     sizeEdCanvas(); // tamaño completo para el video final
-    const track = edCanvas.captureStream(30).getVideoTracks()[0];
+    const track = edCanvas.captureStream(30).getVideoTracks()[0]; try { track.contentHint = "detail"; } catch {}
     const stream = new MediaStream([track, ...edDest.stream.getAudioTracks()]);
     const mime = pickMime();
     try {
-      exp.rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: ed.W * ed.H > 1500000 ? 6000000 : 3500000, audioBitsPerSecond: 128000 });
+      exp.rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: ed.W * ed.H > 1500000 ? 12000000 : 6000000, audioBitsPerSecond: 128000 });
     } catch (e) { notify("El navegador no pudo crear el video: " + e.message); ed.exporting = false; sizeEdCanvas(); edGain.gain.value = 1; track.stop(); resetExportUI(); return; }
     exp.chunks = [];
     exp.rec.ondataavailable = (e) => { if (e.data && e.data.size) exp.chunks.push(e.data); };
@@ -8247,9 +8247,9 @@ window.EDV_openClass = (() => {
       const a = toOut(clip, it.start), b = toOut(clip, it.end);
       if (a == null || b == null || b - a < 0.5) continue;
       exp.range = { a, b, i, n: items.length };
-      const track = edCanvas.captureStream(30).getVideoTracks()[0];
+      const track = edCanvas.captureStream(30).getVideoTracks()[0]; try { track.contentHint = "detail"; } catch {}
       const stream = new MediaStream([track, ...edDest.stream.getAudioTracks()]);
-      try { exp.rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: ed.W * ed.H > 1500000 ? 6000000 : 3500000, audioBitsPerSecond: 128000 }); }
+      try { exp.rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: ed.W * ed.H > 1500000 ? 12000000 : 6000000, audioBitsPerSecond: 128000 }); }
       catch (e) { notify("El navegador no pudo crear el video: " + e.message); track.stop(); break; }
       exp.chunks = [];
       exp.rec.ondataavailable = (e) => { if (e.data && e.data.size) exp.chunks.push(e.data); };
