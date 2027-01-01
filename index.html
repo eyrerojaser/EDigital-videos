@@ -5731,6 +5731,8 @@ window.EDV_openClass = (() => {
       if (L.orbMode === "float") c.ellipse(cx, cy, (L.orbRx ?? 0.36) * W, (L.orbRy ?? 0.3) * H, 0, Math.PI * 0.82, Math.PI * 2.18);
       else c.ellipse(cx, cy, (L.orbRx ?? 0.38) * W, (L.orbRy ?? 0.08) * H, 0, 0, Math.PI * 2);
       c.stroke(); c.setLineDash([]); c.fillStyle = "#D9B98C"; c.beginPath(); c.arc(cx, cy, base * 0.012, 0, Math.PI * 2); c.fill();
+    } else if (kind === "images" && it.gest && it.gest.length) {
+      const r = rectNow(it, scrCt); if (r) c.strokeRect(r.x, r.y, r.w, r.h);
     } else if (kind === "images") {
       const r = photoRect(it, W, H);
       if (r) {
@@ -5776,22 +5778,30 @@ window.EDV_openClass = (() => {
         return p.px >= b.x && p.px <= b.x + b.bw && p.py >= b.y && p.py <= b.y + b.bh;
       });
       if (hit) { selectItem("texts", hit.id); edDrag = { it: hit, kind: "texts", dx: p.px / ed.W - hit.x, dy: p.py / ed.H - hit.y }; }
+    } else if (ed.tab === "photo" && ed.tapPick) {
+      // «👆 Tocar»: el punto donde tocas la pantalla
+      const T = ed.tapPick, r = rectNow(T.it, ct); ed.tapPick = null;
+      if (r) { checkpoint(); T.g.x = +clamp((p.px - r.x) / r.w, 0, 1).toFixed(3); T.g.y = +clamp((p.py - r.y) / r.h, 0, 1).toFixed(3); ed.dirty = true; checkpoint(); notify("✓ Listo: ahí sale la onda cuando tocas."); }
+      drawEditor(); return;
     } else if (ed.tab === "photo") {
       const sel = ed.sel && ed.images.find((x) => x.id === ed.sel.id && x.clipId === clip.id);
-      const sr = sel && !sel.orbG && photoRect(sel, ed.W, ed.H), hs = handleSize();
+      const sr = sel && !sel.orbG && !(sel.gest && sel.gest.length) && photoRect(sel, ed.W, ed.H), hs = handleSize();
       if (sr && Math.abs(p.px - (sr.x + sr.w)) < hs && Math.abs(p.py - (sr.y + sr.h)) < hs) {
         edDrag = { it: sel, kind: "images", resize: true, x0: sr.x, y0: sr.y, ar: sr.h / sr.w };
       } else {
         const hit = [...ed.images].reverse().find((t) => {
           if (t.clipId !== clip.id || t.link) return false; // el bolsillo de la carpeta se mueve con la carpeta
           if (!(ct >= t.start && ct <= t.end) && !(ed.sel && ed.sel.id === t.id)) return false;
-          const r = t.orbG ? orbRect(t, ct) : photoRect(t, ed.W, ed.H);
+          const r = t.orbG ? orbRect(t, ct) : rectNow(t, ct);
           return r && p.px >= r.x && p.px <= r.x + r.w && p.py >= r.y && p.py <= r.y + r.h;
         });
         const hitL = hit && hit.orbG && hit.orbMode !== "free" ? orbLead(hit) || hit : hit; // una foto que gira: se mueve todo el círculo
         // «Donde yo las ponga»: después del momento en que se mueve, arrastrarla cambia a dónde se va
         const mvNow = hitL && hitL.orbMode === "free" && hitL.mv && ct > hitL.mv.t;
-        if (hitL) { selectItem("images", hitL.id); edDrag = { it: hitL, kind: "images", orbMv: mvNow, dx: p.px / ed.W - (mvNow ? hitL.mv.x : hitL.x), dy: p.py / ed.H - (mvNow ? hitL.mv.y : hitL.y) }; }
+        // ✋ Arrastrar: después de ese momento, al arrastrar la ventana eliges a dónde la llevas
+        const gd = hitL && !hitL.orbG && (hitL.gest || []).filter((g) => g.type === "drag" && g.t <= ct).sort((a, b) => b.t - a.t)[0];
+        if (hitL && gd) { selectItem("images", hitL.id); const G = gestState(hitL, ct); edDrag = { it: hitL, kind: "images", gDrag: gd, dx: p.px / ed.W - (hitL.x + G.dx), dy: p.py / ed.H - (hitL.y + G.dy) }; }
+        else if (hitL) { selectItem("images", hitL.id); edDrag = { it: hitL, kind: "images", orbMv: mvNow, dx: p.px / ed.W - (mvNow ? hitL.mv.x : hitL.x), dy: p.py / ed.H - (mvNow ? hitL.mv.y : hitL.y) }; }
       }
     } else if ((ed.tab === "zoom" || ed.tab === "mark") && ed.sel) {
       const kind = ed.tab === "zoom" ? "zooms" : "marks";
@@ -5824,6 +5834,7 @@ window.EDV_openClass = (() => {
       it.x = (edDrag.x0 + w / 2) / ed.W; it.y = (edDrag.y0 + w * edDrag.ar / 2) / ed.H;
       renderSizeOutput(it);
     }
+    else if (edDrag.gDrag) { const g = edDrag.gDrag; g.tx = +(p.px / ed.W - edDrag.dx - it.x).toFixed(4); g.ty = +(p.py / ed.H - edDrag.dy - it.y).toFixed(4); }
     else if (edDrag.orbMv) { it.mv.x = clamp(p.px / ed.W - edDrag.dx, 0.02, 0.98); it.mv.y = clamp(p.py / ed.H - edDrag.dy, 0.02, 0.98); }
     else if (edDrag.kind === "texts" || edDrag.kind === "images") { it.x = clamp(p.px / ed.W - edDrag.dx, 0.02, 0.98); it.y = clamp(p.py / ed.H - edDrag.dy, 0.02, 0.98); }
     else { it.x = clamp(p.fx, 0, 1); it.y = clamp(p.fy, 0, 1); }
@@ -8137,11 +8148,144 @@ window.EDV_openClass = (() => {
     c.fillText((it.cap || "").trim() || "Enviar mensaje", r.x + u * 1.2, by + u * 0.7);
     igIcons(c, r.x + w - u * 2.25, by + u * 0.25, u * 0.9, "#fff");
   }
+  // ---------- 🪟 Pantalla flotante: cristal, brillo, 3D y gestos con la mano ----------
+  const easeIO = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
+  const GEST = { tap: "👆 Tocar", swl: "👈 Deslizar", swr: "👉 Deslizar", up: "☝ Subir", down: "👇 Bajar", zin: "🤏 Agrandar", zout: "🤏 Achicar", drag: "✋ Arrastrar" };
+  function gestState(it, ct) { // dónde va la ventana y dónde van los deditos en este momento
+    const st = { dx: 0, dy: 0, s: 1 }, fingers = [], ripples = [];
+    const gs = [...(it.gest || [])].sort((a, b) => a.t - b.t);
+    for (const g of gs) {
+      if (ct < g.t - 0.3) break;
+      const D = g.d || 0.55, to = { ...st };
+      if (g.type === "swl") to.dx -= 0.3; else if (g.type === "swr") to.dx += 0.3;
+      else if (g.type === "up") to.dy -= 0.2; else if (g.type === "down") to.dy += 0.2;
+      else if (g.type === "zin") to.s *= 1.35; else if (g.type === "zout") to.s /= 1.35;
+      else if (g.type === "drag") { to.dx = g.tx ?? st.dx; to.dy = g.ty ?? st.dy; }
+      const path = { tap: [[g.x ?? 0.5, g.y ?? 0.55], [g.x ?? 0.5, g.y ?? 0.55]], swl: [[0.75, 0.55], [0.25, 0.55]], swr: [[0.25, 0.55], [0.75, 0.55]], up: [[0.5, 0.75], [0.5, 0.3]], down: [[0.5, 0.3], [0.5, 0.75]], drag: [[0.5, 0.5], [0.5, 0.5]] }[g.type];
+      if (ct < g.t) { // el dedito llega
+        const f = (ct - (g.t - 0.3)) / 0.3;
+        if (g.type === "zin" || g.type === "zout") { const d0 = g.type === "zin" ? 0.08 : 0.26; fingers.push({ x: 0.5 - d0, y: 0.5 + d0 * 0.6, a: f }, { x: 0.5 + d0, y: 0.5 - d0 * 0.6, a: f }); }
+        else fingers.push({ x: path[0][0], y: path[0][1], a: f });
+        break;
+      }
+      const k = clamp((ct - g.t) / D, 0, 1), e = easeIO(k);
+      if (g.type === "tap" && ct - g.t < 0.9) ripples.push({ x: path[0][0], y: path[0][1], k: (ct - g.t) / 0.9 });
+      if (k < 1 || (g.type === "tap" && ct - g.t < 0.35)) {
+        const fa = g.type === "tap" ? 1 - clamp((ct - g.t - 0.2) / 0.15, 0, 1) : 1 - Math.max(0, (k - 0.8) / 0.2);
+        if (g.type === "zin" || g.type === "zout") { const d0 = g.type === "zin" ? 0.08 : 0.26, d1 = g.type === "zin" ? 0.26 : 0.08, d = d0 + (d1 - d0) * e; fingers.push({ x: 0.5 - d, y: 0.5 + d * 0.6, a: fa }, { x: 0.5 + d, y: 0.5 - d * 0.6, a: fa }); }
+        else fingers.push({ x: path[0][0] + (path[1][0] - path[0][0]) * e, y: path[0][1] + (path[1][1] - path[0][1]) * e, a: fa, press: g.type === "tap" });
+        st.dx += (to.dx - st.dx) * e; st.dy += (to.dy - st.dy) * e; st.s += (to.s - st.s) * e;
+        if (g.type === "tap") continue;
+        break;
+      }
+      Object.assign(st, to);
+    }
+    return { ...st, fingers, ripples };
+  }
+  function drawFingers(c, G, r, base) {
+    for (const R of G.ripples) { // ondas al tocar
+      const x = r.x + R.x * r.w, y = r.y + R.y * r.h;
+      for (const off of [0, 0.25]) {
+        const k = R.k - off; if (k <= 0 || k >= 1) continue;
+        c.save(); c.globalAlpha *= (1 - k) * 0.9; c.strokeStyle = "#fff"; c.lineWidth = base * 0.006 * (1 - k) + 1;
+        c.shadowColor = "rgba(201,67,126,.7)"; c.shadowBlur = base * 0.015;
+        c.beginPath(); c.arc(x, y, base * (0.02 + 0.09 * k), 0, Math.PI * 2); c.stroke(); c.restore();
+      }
+    }
+    for (const F of G.fingers) { // el dedito
+      const x = r.x + F.x * r.w, y = r.y + F.y * r.h, rr = base * (F.press ? 0.024 : 0.028);
+      c.save(); c.globalAlpha *= clamp(F.a, 0, 1) * 0.85; c.shadowColor = "rgba(0,0,0,.25)"; c.shadowBlur = base * 0.012;
+      c.fillStyle = "rgba(255,255,255,.7)"; c.beginPath(); c.arc(x, y, rr, 0, Math.PI * 2); c.fill();
+      c.shadowColor = "transparent"; c.strokeStyle = "rgba(201,67,126,.55)"; c.lineWidth = Math.max(1.5, base * 0.003); c.stroke(); c.restore();
+    }
+  }
+  const fxRad = (it, r, base) => { const f = marcoOf(it); return f === "phone" ? r.w * 0.08 : f === "round" ? base * 0.014 : f === "story" ? r.w * 0.04 : f === "none" || f === "post" ? 0 : base * 0.01; };
+  function fxQuad(r, fx, pad = 0) { // esquinas de la ventana inclinada en 3D
+    const cx = r.x + r.w / 2, cy = r.y + r.h / 2, ry = ((fx.ry || 0) * Math.PI) / 180, rx = ((fx.rx || 0) * Math.PI) / 180, Dd = 2.4 * Math.max(r.w, r.h);
+    return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sy]) => {
+      const u = sx * (r.w / 2 + pad), v = sy * (r.h / 2 + pad);
+      let x = u * Math.cos(ry), z = u * Math.sin(ry); const y = v * Math.cos(rx); z += v * Math.sin(rx);
+      const f = Dd / (Dd + z); return [cx + x * f, cy + y * f];
+    });
+  }
+  const fxTmp = document.createElement("canvas");
+  function fxGlass(c, pathFn, amt) { // cristal esmerilado: lo de atrás se ve borroso dentro de la ventana
+    if (!amt) return;
+    const m = c.getTransform(), cv = c.canvas; if (!cv) return;
+    c.save(); pathFn(); c.clip();
+    const pts = fxGlass.pts || []; let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const [x, y] of pts) { const X = m.a * x + m.c * y + m.e, Y = m.b * x + m.d * y + m.f; x0 = Math.min(x0, X); y0 = Math.min(y0, Y); x1 = Math.max(x1, X); y1 = Math.max(y1, Y); }
+    const bl = Math.round(6 + amt * 26), pad = bl * 2;
+    x0 = Math.max(0, Math.floor(x0 - pad)); y0 = Math.max(0, Math.floor(y0 - pad)); x1 = Math.min(cv.width, Math.ceil(x1 + pad)); y1 = Math.min(cv.height, Math.ceil(y1 + pad));
+    if (x1 - x0 > 2 && y1 - y0 > 2) {
+      if (fxTmp.width !== x1 - x0 || fxTmp.height !== y1 - y0) { fxTmp.width = x1 - x0; fxTmp.height = y1 - y0; }
+      const t = fxTmp.getContext("2d"); t.clearRect(0, 0, fxTmp.width, fxTmp.height); t.drawImage(cv, x0, y0, x1 - x0, y1 - y0, 0, 0, x1 - x0, y1 - y0);
+      c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.filter = `blur(${bl}px) saturate(1.2)`; c.drawImage(fxTmp, x0, y0); c.filter = "none";
+      c.setTransform(m); c.fillStyle = `rgba(255,255,255,${0.1 + amt * 0.22})`; pathFn(); c.fill();
+    }
+    c.restore();
+  }
+  function fxGlow(c, pathFn, fx, base) { // brillo de colores alrededor del borde
+    if (!fx.glow) return;
+    c.save(); c.shadowColor = fx.glowCol || "#F2A7C8"; c.shadowBlur = base * (0.02 + 0.07 * fx.glow); c.strokeStyle = fx.glowCol || "#F2A7C8"; c.lineWidth = Math.max(2, base * 0.005 * (0.5 + fx.glow));
+    pathFn(); c.stroke(); c.stroke(); c.restore();
+  }
+  function fxShine(c, pathFn, r, amt) { // reflejo de cristal arriba
+    if (!amt) return;
+    c.save(); pathFn(); c.clip(); const g = c.createLinearGradient(r.x, r.y, r.x + r.w * 0.6, r.y + r.h * 0.6);
+    g.addColorStop(0, `rgba(255,255,255,${0.28 * amt})`); g.addColorStop(0.45, "rgba(255,255,255,0)"); c.fillStyle = g; c.fillRect(r.x, r.y, r.w, r.h);
+    c.strokeStyle = `rgba(255,255,255,${0.5 * amt})`; c.lineWidth = 1.5; pathFn(); c.stroke(); c.restore();
+  }
+  const fx3dCv = document.createElement("canvas"), fx3dLay = document.createElement("canvas");
   function drawPhoto(c, it, W, H, a, A) {
     const r = photoRect(it, W, H); if (!r) return;
     if (r.im.vid && r.im.img.readyState < 2) return;
-    const base = Math.min(W, H), fr = marcoOf(it);
+    const base = Math.min(W, H), fx = it.fx, G = it.gest && it.gest.length ? gestState(it, scrCt) : null;
+    const plain = !fx || (!fx.glass && !fx.glow && !fx.ry && !fx.rx && (fx.opac ?? 1) >= 1);
     c.save(); c.globalAlpha = a; if (A) applyAnim(c, A, r.x + r.w / 2, r.y + r.h / 2, W, H);
+    if (G) { const cx = r.x + r.w / 2, cy = r.y + r.h / 2; c.translate(cx + G.dx * W, cy + G.dy * H); c.scale(G.s, G.s); c.translate(-cx, -cy); }
+    if (plain) drawWin(c, it, r, base);
+    else if (fx.ry || fx.rx) {
+      // 3D: la ventana se dibuja aparte y se inclina con perspectiva
+      const q = fxQuad(r, fx), path = () => { c.beginPath(); q.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); };
+      fxGlow(c, path, fx, base); fxGlass.pts = q; fxGlass(c, path, fx.glass || 0);
+      const pad = r.w * 0.16, padB = marcoOf(it) === "polaroid" ? r.w * 0.36 : pad, k = Math.min(1, 1000 / (r.w + pad * 2));
+      const tw = Math.round((r.w + pad * 2) * k), th = Math.round((r.h + pad + padB) * k);
+      if (fx3dCv.width !== tw || fx3dCv.height !== th) { fx3dCv.width = tw; fx3dCv.height = th; }
+      const o = fx3dCv.getContext("2d"); o.setTransform(1, 0, 0, 1, 0, 0); o.clearRect(0, 0, tw, th); o.scale(k, k); o.globalAlpha = 1;
+      drawWin(o, it, { ...r, x: pad, y: pad }, base);
+      const src = [[0, 0], [tw, 0], [tw, th], [0, th]], outer = { x: r.x - pad, y: r.y - pad, w: r.w + pad * 2, h: r.h + pad + padB };
+      const N = 10;
+      // se usa el mismo centro que la ventana para que no se corra
+      const dcx = (r.x + r.w / 2) - (outer.x + outer.w / 2), dcy = (r.y + r.h / 2) - (outer.y + outer.h / 2);
+      const Hq = fxQuad({ x: outer.x + dcx, y: outer.y + dcy, w: outer.w, h: outer.h }, { ry: fx.ry, rx: fx.rx }).map(([x, y]) => [x - dcx, y - dcy]), Hm2 = homography(src, Hq);
+      // los pedacitos se arman en una capa aparte a opacidad completa (así no se ven rayitas), y luego se pone con su transparencia
+      const cv = c.canvas; if (fx3dLay.width !== cv.width || fx3dLay.height !== cv.height) { fx3dLay.width = cv.width; fx3dLay.height = cv.height; }
+      const L = fx3dLay.getContext("2d"); L.setTransform(1, 0, 0, 1, 0, 0); L.clearRect(0, 0, cv.width, cv.height); L.setTransform(c.getTransform());
+      for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+        const x0 = (tw * j) / N, x1 = (tw * (j + 1)) / N, y0 = (th * i) / N, y1 = (th * (i + 1)) / N;
+        const p00 = hApply(Hm2, x0, y0), p10 = hApply(Hm2, x1, y0), p11 = hApply(Hm2, x1, y1), p01 = hApply(Hm2, x0, y1);
+        mkTri(L, fx3dCv, [x0, y0], [x1, y0], [x1, y1], p00, p10, p11); mkTri(L, fx3dCv, [x0, y0], [x1, y1], [x0, y1], p00, p11, p01);
+      }
+      c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha *= fx.opac ?? 1; c.drawImage(fx3dLay, 0, 0); c.restore();
+      fxShine(c, path, r, fx.glass || 0);
+    } else {
+      const rad = fxRad(it, r, base), path = () => { c.beginPath(); if (rad) roundRect(c, r.x, r.y, r.w, r.h, rad); else c.rect(r.x, r.y, r.w, r.h); };
+      fxGlow(c, path, fx, base); fxGlass.pts = [[r.x, r.y], [r.x + r.w, r.y], [r.x + r.w, r.y + r.h], [r.x, r.y + r.h]]; fxGlass(c, path, fx.glass || 0);
+      c.save(); c.globalAlpha *= fx.opac ?? 1; drawWin(c, it, r, base); c.restore();
+      fxShine(c, path, r, fx.glass || 0);
+    }
+    if (G) drawFingers(c, G, r, base);
+    c.restore();
+  }
+  function rectNow(it, ct) { // dónde se ve la ventana ahora (con sus gestos)
+    const r = photoRect(it, ed.W, ed.H); if (!r || !it.gest || !it.gest.length) return r;
+    const G = gestState(it, ct), cx = r.x + r.w / 2 + G.dx * ed.W, cy = r.y + r.h / 2 + G.dy * ed.H, w = r.w * G.s, hh = r.h * G.s;
+    return { ...r, x: cx - w / 2, y: cy - hh / 2, w, h: hh, G };
+  }
+  function drawWin(c, it, r, base) {
+    const fr = marcoOf(it);
+    c.save();
     if (fr !== "none" && fr !== "round") {
       drawMarco(c, it, r, base);
       if (fr === "phone") { roundRect(c, r.x, r.y, r.w, r.h, r.w * 0.08); c.clip(); }
@@ -8231,6 +8375,54 @@ window.EDV_openClass = (() => {
     return [thumbs, mode, spd, rx, ry, sz, vari, tilt, delay, fromSeg(L, "Cómo entran"), h("div", { class: "btn-row", style: "margin:0;gap:6px" }, dir, addMore, del), ...(back ? [back] : []), frame,
       h("p", { class: "tip", style: "margin:0" }, "Arrastra cualquier foto en el video para mover todo el círculo. Para que duren más o menos, estira su barrita en la línea de tiempo.")];
   }
+  let fxOpen = { look: false, gest: false };
+  const FX_COLS = [["#F2A7C8", "Rosado"], ["#FFFFFF", "Blanco"], ["#D9B98C", "Dorado"], ["#B59CF2", "Lila"], ["#7FD3F7", "Celeste"], ["#C9437E", "Fucsia"]];
+  function fxBlocks(it) {
+    const redo = () => { ed.dirty = true; checkpoint(); renderAll(); drawEditor(); };
+    const fx = () => (it.fx = it.fx || { opac: 1, glass: 0, glow: 0, glowCol: "#F2A7C8", ry: 0, rx: 0 });
+    const ctNow = () => { const H0 = here(); return H0 && H0.clip.id === it.clipId ? H0.ct : null; };
+    const F = it.fx || {};
+    const look = h("details", { class: "more", ...(fxOpen.look ? { open: "" } : {}) }, h("summary", {}, "🪟 Pantalla flotante: cristal, brillo y 3D"),
+      h("div", { class: "btn-row", style: "margin:0;gap:6px;flex-wrap:wrap" },
+        ...[["✨ Cristal", { glass: 0.6, opac: 0.92, glow: 0.3, glowCol: "#FFFFFF", ry: 0, rx: 0 }], ["💗 Brillo rosado", { glass: 0, opac: 1, glow: 0.7, glowCol: "#F2A7C8", ry: 0, rx: 0 }], ["🔮 Flotante 3D", { glass: 0.35, opac: 0.95, glow: 0.45, glowCol: "#F2A7C8", ry: -18, rx: 6 }], ["↺ Normal", null]]
+          .map(([l, v]) => h("button", { class: "btn sm", onclick: () => { checkpoint(); if (v) { it.fx = { ...v }; if (marcoOf(it) === "none") { it.frame = "round"; it.round = true; } } else delete it.fx; redo(); } }, l))),
+      rangeRow("Transparencia", 0, 70, 5, Math.round((1 - (F.opac ?? 1)) * 100), "%", (v) => (fx().opac = 1 - v / 100)),
+      rangeRow("Efecto cristal", 0, 100, 5, Math.round((F.glass || 0) * 100), "%", (v) => (fx().glass = v / 100)),
+      rangeRow("Brillo del borde", 0, 100, 5, Math.round((F.glow || 0) * 100), "%", (v) => (fx().glow = v / 100)),
+      h("div", { class: "btn-row", style: "margin:0;gap:5px" }, ...FX_COLS.map(([col, l]) => h("button", { class: "icon-btn", title: l, "aria-label": l, "aria-pressed": String((F.glowCol || "#F2A7C8") === col), style: `width:26px;height:26px;border-radius:50%;background:${col};border:2px solid ${(F.glowCol || "#F2A7C8") === col ? "var(--accent)" : "var(--line)"}`, onclick: () => { checkpoint(); const f = fx(); f.glowCol = col; if (!f.glow) f.glow = 0.5; redo(); } }))),
+      rangeRow("3D: girar a los lados", -40, 40, 1, Math.round(F.ry || 0), "°", (v) => (fx().ry = v)),
+      rangeRow("3D: inclinar hacia atrás", -30, 30, 1, Math.round(F.rx || 0), "°", (v) => (fx().rx = v)),
+      h("p", { class: "tip", style: "margin:0" }, "El marco (con o sin marco, redondeado, teléfono…) lo cambias en «Marco». El cristal se nota más cuando tu video de fondo tiene colores detrás de la ventana."));
+    look.addEventListener("toggle", () => (fxOpen.look = look.open));
+    const gs = [...(it.gest || [])].sort((a, b) => a.t - b.t);
+    const addG = (type) => {
+      const t = ctNow(); if (t == null) return;
+      if (t < it.start || t > it.end - 0.2) { notify("Pon el cursor rojo en un momento en que esta ventana se ve."); return; }
+      if (it.scr && (type === "up" || type === "down")) { checkpoint(); it.scr.steps = [...(it.scr.steps || []).filter((x) => Math.abs(x.t - t) > 0.3), type === "up" ? { t: +t.toFixed(2) } : { t: +t.toFixed(2), top: true }]; redo(); return; }
+      checkpoint();
+      const g = { t: +t.toFixed(2), type, d: 0.55 };
+      if (type === "drag") { const G = gestState(it, t); g.tx = +(G.dx + (it.x < 0.5 ? 0.25 : -0.25)).toFixed(3); g.ty = +G.dy.toFixed(3); }
+      if (type === "tap") { g.x = 0.5; g.y = 0.55; }
+      it.gest = [...(it.gest || []).filter((x) => Math.abs(x.t - t) > 0.15), g]; redo();
+      if (type === "tap") { ed.tapPick = { it, g }; notify("👆 Ahora toca en el video el punto de la ventana donde tocas con tu dedo."); }
+      else if (type === "drag") notify("✋ Ahora arrastra la ventana en el video a donde la llevas con tu mano. Se moverá justo en ese momento.");
+      const o = toOut(clipById(it.clipId), Math.max(it.start, t - 0.5)); if (o != null && type !== "tap" && type !== "drag") { seekOut(o).then(() => play()); setTimeout(() => { if (ed.playing && !ed.exporting) pause(); }, 1700); }
+    };
+    const gest = h("details", { class: "more", ...(fxOpen.gest ? { open: "" } : {}) }, h("summary", {}, `👆 Gestos con la mano${gs.length ? ` (${gs.length})` : ""}`),
+      h("p", { class: "tip", style: "margin:0" }, "Pon el cursor rojo en el momento en que haces el gesto en tu video y toca el gesto. La ventana se mueve justo ahí, con un dedito y ondas, como si la tocaras de verdad."),
+      h("div", { class: "btn-row", style: "margin:0;gap:5px;flex-wrap:wrap" }, ...Object.entries(GEST).map(([k, l]) => h("button", { class: "btn sm", onclick: () => addG(k) }, l))),
+      gs.length ? h("div", { style: "display:flex;flex-direction:column;gap:3px" }, ...gs.map((g) => {
+        const o = toOut(clipById(it.clipId), g.t);
+        return h("div", { style: "display:flex;gap:6px;align-items:center;font-size:.85em" },
+          h("button", { class: "icon-btn", title: "Ir a ese momento", onclick: () => o != null && seekOut(Math.max(0, o - 0.4)) }, "▶"),
+          h("span", { style: "flex:1" }, `${o == null ? "" : fmtT(o)} · ${GEST[g.type] || g.type}`),
+          h("button", { class: "icon-btn", title: "Quitar", onclick: () => { checkpoint(); it.gest = (it.gest || []).filter((x) => x !== g); redo(); } }, "✕"));
+      })) : null,
+      gs.length ? rangeRow("Rapidez de los gestos", 1, 10, 1, Math.round(11 - (gs[0].d || 0.55) / 0.1), "", (v) => (it.gest || []).forEach((g) => (g.d = +((11 - v) * 0.1).toFixed(2)))) : null,
+      h("p", { class: "tip", style: "margin:0" }, it.scr ? "En una pantalla que se desliza, ☝ Subir pasa a la siguiente captura y 👇 Bajar vuelve arriba." : "☝ Subir y 👇 Bajar mueven la ventana. Para que el contenido baje como un Instagram, usa una captura con «📱 Que se deslice»."));
+    gest.addEventListener("toggle", () => (fxOpen.gest = gest.open));
+    return [look, gest];
+  }
   function scrBlock(it) {
     const redo = () => { ed.dirty = true; checkpoint(); renderAll(); drawEditor(); };
     const ctNow = () => { const H0 = here(); return H0 && H0.clip.id === it.clipId ? H0.ct : null; };
@@ -8306,6 +8498,7 @@ window.EDV_openClass = (() => {
             h("button", { class: "btn sm", onclick: () => place("side") }, "➡ Al lado"))));
       }
       if (!it.gfx && !it.full && im && !im.vid) body.push(scrBlock(it));
+      if (!it.gfx && !it.full && im) body.push(...fxBlocks(it));
       if (!it.gfx && !it.full) {
         body.push(h("div", {}, h("span", { class: "row-head" }, "Marco"),
           h("div", { class: "anim-seg frame-seg" }, ...FRAMES.map(([v, l]) => h("button", { "aria-pressed": String(marcoOf(it) === v),
@@ -9743,7 +9936,7 @@ window.EDV_openClass = (() => {
   const hApply = (Hm, x, y) => { const w = Hm[6] * x + Hm[7] * y + Hm[8]; return [(Hm[0] * x + Hm[1] * y + Hm[2]) / w, (Hm[3] * x + Hm[4] * y + Hm[5]) / w]; };
   function mkTri(c, img, s0, s1, s2, d0, d1, d2) {
     // expande un poquito el triángulo destino para que no se vean rayitas entre pedazos
-    const cxm = (d0[0] + d1[0] + d2[0]) / 3, cym = (d0[1] + d1[1] + d2[1]) / 3, ex = (p) => [p[0] + (p[0] - cxm) * 0.02, p[1] + (p[1] - cym) * 0.02];
+    const cxm = (d0[0] + d1[0] + d2[0]) / 3, cym = (d0[1] + d1[1] + d2[1]) / 3, ex = (p) => { const dx = p[0] - cxm, dy = p[1] - cym, d = Math.hypot(dx, dy) || 1, k = Math.max(0.02, 1.3 / d); return [p[0] + dx * k, p[1] + dy * k]; };
     const e0 = ex(d0), e1 = ex(d1), e2 = ex(d2);
     c.save(); c.beginPath(); c.moveTo(e0[0], e0[1]); c.lineTo(e1[0], e1[1]); c.lineTo(e2[0], e2[1]); c.closePath(); c.clip();
     const den = s0[0] * (s2[1] - s1[1]) - s1[0] * s2[1] + s2[0] * s1[1] + (s1[0] - s2[0]) * s0[1]; if (!den) { c.restore(); return; }
