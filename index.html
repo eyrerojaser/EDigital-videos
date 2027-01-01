@@ -1678,7 +1678,7 @@ kbd { font: 500 .8em var(--mono); border: 1px solid var(--line); border-bottom-w
         </details>
         <details class="sec" data-sec="orbit"><summary>🌀 Fotos que giran alrededor de mí <small style="font-weight:400;color:var(--muted)">· todo en movimiento</small></summary>
           <p class="tip" style="margin:0 0 6px">Tus fotos, capturas de tus apps o videos pequeños se mueven a tu alrededor todo el tiempo. En «Girar», cuando pasan por atrás quedan <b>detrás de ti</b>, como si de verdad dieran la vuelta.</p>
-          <div class="seg" id="orbMode" style="margin-bottom:6px"><button data-v="ring" aria-pressed="true">🌀 Girar a mi alrededor</button><button data-v="float">🫧 Flotar alrededor</button></div>
+          <div class="seg" id="orbMode" style="margin-bottom:6px"><button data-v="ring" aria-pressed="true">🌀 Girar a mi alrededor</button><button data-v="float">🫧 Flotar alrededor</button><button data-v="free">✋ Donde yo las ponga</button></div>
           <div class="btn-row" style="margin:0;align-items:center"><label class="btn sm" for="orbFiles" style="cursor:pointer">🖼 Elegir fotos, capturas o videos</label><input type="file" id="orbFiles" accept="image/png,image/jpeg,image/webp,video/*" multiple hidden><small id="orbCount" style="color:var(--muted)">Elige de 3 a 10 (puedes ir sumando).</small><button class="icon-btn" id="orbClear" hidden>✕ Empezar de nuevo</button></div>
           <label class="range-row" style="margin-top:6px">Duración <input type="range" id="orbDur" min="3" max="30" step="1" value="8"><output id="orbDurOut">8 s</output></label>
           <div class="btn-row" style="margin-top:6px"><button class="btn sm primary" id="orbAdd" disabled>＋ Ponerlas aquí</button></div>
@@ -5721,6 +5721,10 @@ window.EDV_openClass = (() => {
       if (shape === "circle") { c.beginPath(); c.arc(X, Y, base * it.r * v.zs * 1.25, 0, Math.PI * 2); c.stroke(); }
       else if (shape === "arrow") { c.beginPath(); c.arc(X, Y, base * 0.03, 0, Math.PI * 2); c.stroke(); }
       else { const w = it.w * v.iw / v.S.w * v.D.w, hh = it.h * v.ih / v.S.h * v.D.h, pad = base * 0.015; c.strokeRect(X - w / 2 - pad, Y - hh / 2 - pad, w + pad * 2, hh + pad * 2); }
+    } else if (kind === "images" && it.orbG && it.orbMode === "free") {
+      const ct = edVideo.currentTime, r = orbRect(it, ct);
+      if (r) c.strokeRect(r.x, r.y, r.w, r.h);
+      if (it.mv) { c.beginPath(); c.moveTo(it.x * W, it.y * H); c.lineTo(it.mv.x * W, it.mv.y * H); c.stroke(); c.setLineDash([]); c.fillStyle = "#D9B98C"; c.beginPath(); c.arc(it.mv.x * W, it.mv.y * H, base * 0.012, 0, Math.PI * 2); c.fill(); }
     } else if (kind === "images" && it.orbG) {
       const L = orbLead(it) || it, cx = L.x * W, cy = L.y * H;
       c.beginPath();
@@ -5784,8 +5788,10 @@ window.EDV_openClass = (() => {
           const r = t.orbG ? orbRect(t, ct) : photoRect(t, ed.W, ed.H);
           return r && p.px >= r.x && p.px <= r.x + r.w && p.py >= r.y && p.py <= r.y + r.h;
         });
-        const hitL = hit && hit.orbG ? orbLead(hit) || hit : hit; // una foto que gira: se mueve todo el círculo
-        if (hitL) { selectItem("images", hitL.id); edDrag = { it: hitL, kind: "images", dx: p.px / ed.W - hitL.x, dy: p.py / ed.H - hitL.y }; }
+        const hitL = hit && hit.orbG && hit.orbMode !== "free" ? orbLead(hit) || hit : hit; // una foto que gira: se mueve todo el círculo
+        // «Donde yo las ponga»: después del momento en que se mueve, arrastrarla cambia a dónde se va
+        const mvNow = hitL && hitL.orbMode === "free" && hitL.mv && ct > hitL.mv.t;
+        if (hitL) { selectItem("images", hitL.id); edDrag = { it: hitL, kind: "images", orbMv: mvNow, dx: p.px / ed.W - (mvNow ? hitL.mv.x : hitL.x), dy: p.py / ed.H - (mvNow ? hitL.mv.y : hitL.y) }; }
       }
     } else if ((ed.tab === "zoom" || ed.tab === "mark") && ed.sel) {
       const kind = ed.tab === "zoom" ? "zooms" : "marks";
@@ -5818,6 +5824,7 @@ window.EDV_openClass = (() => {
       it.x = (edDrag.x0 + w / 2) / ed.W; it.y = (edDrag.y0 + w * edDrag.ar / 2) / ed.H;
       renderSizeOutput(it);
     }
+    else if (edDrag.orbMv) { it.mv.x = clamp(p.px / ed.W - edDrag.dx, 0.02, 0.98); it.mv.y = clamp(p.py / ed.H - edDrag.dy, 0.02, 0.98); }
     else if (edDrag.kind === "texts" || edDrag.kind === "images") { it.x = clamp(p.px / ed.W - edDrag.dx, 0.02, 0.98); it.y = clamp(p.py / ed.H - edDrag.dy, 0.02, 0.98); }
     else { it.x = clamp(p.fx, 0, 1); it.y = clamp(p.fy, 0, 1); }
     ed.dirty = true;
@@ -6361,7 +6368,7 @@ window.EDV_openClass = (() => {
   function deleteSelItem() {
     const S = ed.sel; if (!S || !ed[S.kind]) return false;
     const it = ed[S.kind].find((x) => x.id === S.id); if (!it) return false;
-    checkpoint(); ed[S.kind] = ed[S.kind].filter((x) => x !== it && !(S.kind === "images" && (x.link === it.id || (it.orbG && x.orbG === it.orbG)))); ed.sel = null; ed.dirty = true; checkpoint(); renderAll(); drawEditor();
+    checkpoint(); ed[S.kind] = ed[S.kind].filter((x) => x !== it && !(S.kind === "images" && (x.link === it.id || (it.orbG && it.orbMode !== "free" && x.orbG === it.orbG)))); ed.sel = null; ed.dirty = true; checkpoint(); renderAll(); drawEditor();
     notify(`🗑 Quitado: ${(it.label || it.text || "el elemento").toString().split("\n")[0].slice(0, 30)}. Si te equivocaste, toca ↶.`);
     return true;
   }
@@ -7189,7 +7196,7 @@ window.EDV_openClass = (() => {
     const on = ed.sel && ed.sel.id === it.id;
     const head = h("div", { class: "item-head" }, goBtn(clip, it.start), h("span", { class: "grow" }, title),
       h("span", { class: "item-when" }, (() => { const o = toOut(clip, it.start); return o == null ? "" : `${Math.floor(o / 60)}:${String(Math.floor(o % 60)).padStart(2, "0")}` + " · " + Math.max(0.1, it.end - it.start).toFixed(1).replace(/\.0$/, "") + " s"; })()),
-      delBtn(() => { ed[kind] = ed[kind].filter((x) => x !== it && x.link !== it.id && !(it.orbG && x.orbG === it.orbG)); if (on) ed.sel = null; ed.dirty = true; renderAll(); drawEditor(); }));
+      delBtn(() => { ed[kind] = ed[kind].filter((x) => x !== it && x.link !== it.id && !(it.orbG && it.orbMode !== "free" && x.orbG === it.orbG)); if (on) ed.sel = null; ed.dirty = true; renderAll(); drawEditor(); }));
     if (!on) {
       const card = h("div", { class: "item mini", title: "Toca para editarlo" }, head);
       card.addEventListener("click", (e) => { if (!e.target.closest("button")) selectItem(kind, it.id); });
@@ -7679,7 +7686,8 @@ window.EDV_openClass = (() => {
     for (const it of ed.images) {
       if (!it.orbG) continue;
       const L = seen.get(it.orbG); if (!L) { seen.set(it.orbG, it); continue; }
-      for (const k of ["x", "y", "orbRx", "orbRy", "orbSpd", "orbDir", "orbBack", "orbMode", "orbK", "start", "end", "clipId", "frame", "round"]) it[k] = L[k];
+      // «Donde yo las ponga»: cada foto tiene su lugar y su momento; solo comparten tamaño y marco
+      for (const k of L.orbMode === "free" ? ["orbMode", "orbK", "orbSpd", "clipId", "frame", "round"] : ["x", "y", "orbRx", "orbRy", "orbSpd", "orbDir", "orbBack", "orbMode", "orbK", "start", "end", "clipId", "frame", "round"]) it[k] = L[k];
       it.w = (it.orbW0 || it.w) * (L.orbK || 1);
     }
     for (const L of seen.values()) L.w = (L.orbW0 || L.w) * (L.orbK || 1);
@@ -7689,6 +7697,14 @@ window.EDV_openClass = (() => {
     const kin = clamp((lt - ph * 0.6) / 0.55, 0, 1), kout = clamp((it.end - ct) / 0.45, 0, 1); // entran una tras otra
     const wob = Math.sin(lt * 1.3 + ph * 7);
     let X, Y, s, depth = 1, back = false;
+    if (it.orbMode === "free") {
+      // sale en su momento (como si la sacaras con la mano), flota suavecito en su lugar y, si quieres, se va volando a otro
+      const k1 = clamp(lt / 0.45, 0, 1), fl = (it.orbSpd ?? 0.12) / 0.12;
+      X = 0.008 * Math.sin(lt * 1.1 * fl + ph * 6); Y = 0.012 * Math.sin(lt * 1.4 * fl + ph * 9);
+      if (it.mv && ct > it.mv.t) { const k = clamp((ct - it.mv.t) / (it.mv.d || 0.7), 0, 1), e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; X += (it.mv.x - it.x) * e; Y += (it.mv.y - it.y) * e; }
+      s = (0.15 + 0.85 * (k1 < 1 ? backOut(k1) : 1)) * (1 + 0.03 * Math.sin(lt * 1.2 + ph * 4));
+      return { a: Math.min(k1 * 1.8, kout, 1), s: Math.max(0.05, s), dx: X, dy: Y, rot: (it.rot || 0) + 3 * wob, back: false, depth: 1 };
+    }
     if (it.orbMode === "float") {
       // flotan a los lados y arriba de ti, moviéndose despacito cada una a su ritmo
       const ang = Math.PI * (0.82 + 1.36 * ph) + dir * 0.17 * Math.sin(lt * 0.5 * (spd / 0.12) + ph * 5), rk = it.orbIn ? 0.74 : 1; // una sí y una no, más cerca de ti
@@ -7703,6 +7719,16 @@ window.EDV_openClass = (() => {
     }
     s *= 0.15 + 0.85 * (kin < 1 ? backOut(kin) : 1);
     return { a: Math.min(kin * 1.6, kout, 1), s: Math.max(0.05, s), dx: X, dy: Y, rot: (it.rot || 0) + 4 * wob, back, depth };
+  }
+  // Pasa las fotos a «Donde yo las ponga»: cada una queda donde iba flotando, y salen una tras otra
+  function orbToFree(ms, st, en) {
+    const vert = ed.H > ed.W, n = ms.length, cx = 0.5, cy = vert ? 0.42 : 0.45, rx = vert ? 0.37 : 0.33, ry = vert ? 0.3 : 0.34;
+    ms.forEach((m, i) => {
+      const ph = n === 1 ? 0.5 : i / (n - 1), ang = Math.PI * (0.82 + 1.36 * ph), rk = n > 4 && i % 2 ? 0.74 : 1;
+      m.orbMode = "free"; m.orbPh = +ph.toFixed(3); m.orbIn = false; m.orbBack = false;
+      m.x = +clamp(cx + rx * rk * Math.cos(ang), 0.08, 0.92).toFixed(3); m.y = +clamp(cy + ry * rk * Math.sin(ang), 0.08, 0.92).toFixed(3);
+      m.start = +Math.min(st + i * 0.6, en - 1).toFixed(2); m.end = en; delete m.mv;
+    });
   }
   function orbPhases(ms, ring) { const n = ms.length; ms.forEach((m, i) => { m.orbPh = n === 1 ? 0.5 : +(ring ? i / n : i / (n - 1)).toFixed(3); m.orbIn = !ring && n > 4 && i % 2 === 1; }); }
   const orbVisible = (it, clip, ct) => it.clipId === clip.id && ct >= it.start - 0.04 && ct <= it.end;
@@ -7745,10 +7771,12 @@ window.EDV_openClass = (() => {
         orbSpd: ring ? 0.1 : 0.12, orbDir: 1, orbBack: ring, label: "🌀 Gira a tu alrededor" };
     });
     orbPhases(items, ring);
+    if (orb.mode === "free") orbToFree(items, st, en);
     ed.images.push(...items); ed.dirty = true;
     if (ring) ensureBehind();
     orb.files = []; orbCountTxt();
     checkpoint(); if (ed.tab !== "photo") setTab("photo"); renderAll(); selectItem("images", items[0].id); drawEditor();
+    if (orb.mode === "free") notify(`✋ ¡Listo! Tus ${n} fotos salen una tras otra. Arrastra cada una a donde la quieras. En su tarjeta eliges en qué momento sale, cuándo se va y si se mueve para otro lado.`); else
     notify(ring ? `🌀 ¡Listo! Dale ▶: tus ${n} fotos dan la vuelta a tu alrededor y pasan detrás de ti. En su tarjeta cambias velocidad, tamaño y el círculo.` : `🫧 ¡Listo! Dale ▶: tus ${n} fotos flotan a tu alrededor. En su tarjeta cambias velocidad, tamaño y qué tan abiertas van.`);
   };
   let carEvery = 3;
@@ -8092,14 +8120,31 @@ window.EDV_openClass = (() => {
     setTimeout(() => { if (ed.playing && !ed.exporting) pause(); ed.sel = sel; renderAll(); drawEditor(); }, 1600);
   }
   // Tarjeta del grupo que gira: un solo lugar para cambiarlas todas
-  function orbBody(L) {
-    const mem = () => ed.images.filter((x) => x.orbG === L.orbG), redo = () => { ed.dirty = true; checkpoint(); renderAll(); drawEditor(); };
-    const thumbs = h("div", { style: "display:flex;gap:4px;flex-wrap:wrap" }, ...mem().map((m) => { const im = imgStore.get(m.key); return im ? h("img", { src: imThumb(im), alt: "", style: "width:40px;height:30px;object-fit:cover;border-radius:4px;border:1px solid var(--line)" }) : null; }));
-    const mode = h("div", { class: "seg" }, ...[["ring", "🌀 Girar a mi alrededor"], ["float", "🫧 Flotar alrededor"]].map(([v, l]) => h("button", { "aria-pressed": String((L.orbMode || "ring") === v), onclick: () => {
-      checkpoint(); const ring = v === "ring", vert = ed.H > ed.W, ms = mem(), n = ms.length;
+  function orbBody(L, cur) {
+    cur = cur || L;
+    const mem = () => ed.images.filter((x) => x.orbG === L.orbG), redo = () => { ed.dirty = true; checkpoint(); renderAll(); drawEditor(); }, free = L.orbMode === "free";
+    const thumbs = h("div", { style: "display:flex;gap:4px;flex-wrap:wrap" }, ...mem().map((m) => { const im = imgStore.get(m.key); return im ? h("img", { src: imThumb(im), alt: "", title: free ? "Toca para elegir esta foto" : "", onclick: free ? (e) => { e.stopPropagation(); const o = toOut(clipById(m.clipId), m.start + 0.5); selectItem("images", m.id); if (o != null) seekOut(o); } : null, style: `width:40px;height:30px;object-fit:cover;border-radius:4px;cursor:${free ? "pointer" : "default"};border:${free && m === cur ? "2px solid var(--accent)" : "1px solid var(--line)"}` }) : null; }));
+    const mode = h("div", { class: "seg" }, ...[["ring", "🌀 Girar"], ["float", "🫧 Flotar"], ["free", "✋ Donde yo las ponga"]].map(([v, l]) => h("button", { "aria-pressed": String((L.orbMode || "ring") === v), onclick: () => {
+      if ((L.orbMode || "ring") === v) return;
+      checkpoint(); const ms = mem();
+      if (v === "free") { orbToFree(ms, L.start, L.end); redo(); return; }
+      if (L.orbMode === "free") { const st = Math.min(...ms.map((m) => m.start)), en = Math.max(...ms.map((m) => m.end)); ms.forEach((m) => { m.start = st; m.end = en; delete m.mv; }); L.x = 0.5; }
+      const ring = v === "ring", vert = ed.H > ed.W, n = ms.length;
       L.orbMode = v; L.orbBack = ring; L.orbRx = ring ? (vert ? 0.4 : 0.3) : (vert ? 0.37 : 0.33); L.orbRy = ring ? (vert ? 0.07 : 0.1) : (vert ? 0.3 : 0.34); L.y = ring ? (vert ? 0.5 : 0.52) : (vert ? 0.42 : 0.45);
       orbPhases(ms, ring); if (ring) ensureBehind(); redo(); } }, l)));
-    const spd = rangeRow("Velocidad", 1, 10, 1, Math.round((L.orbSpd ?? 0.1) / 0.03), "", (v) => (L.orbSpd = v * 0.03));
+    const ctNow = () => { const H0 = here(); return H0 && H0.clip.id === cur.clipId ? H0.ct : null; };
+    const perPhoto = !free ? [] : [
+      h("p", { class: "tip", style: "margin:0" }, "Toca una fotito de arriba para elegirla, o tócala en el video. Pon el cursor rojo en el momento en que haces el gesto con la mano y usa estos botones:"),
+      h("div", { class: "btn-row", style: "margin:0;gap:6px;flex-wrap:wrap" },
+        h("button", { class: "btn sm", onclick: () => { const t = ctNow(); if (t == null) return; checkpoint(); cur.start = +t.toFixed(2); if (cur.end <= cur.start + 0.5) cur.end = +(cur.start + 3).toFixed(2); if (cur.mv && cur.mv.t < cur.start) cur.mv.t = cur.start + 0.5; redo(); notify("✓ Esta foto sale en ese momento."); } }, "⏱ Que salga aquí"),
+        h("button", { class: "btn sm", onclick: () => { const t = ctNow(); if (t == null) return; if (t <= cur.start + 0.3) { notify("Pon el cursor un poquito después de que la foto sale."); return; } checkpoint(); cur.end = +t.toFixed(2); redo(); notify("✓ Esta foto se va en ese momento."); } }, "⏱ Que se vaya aquí"),
+        cur.mv
+          ? h("button", { class: "btn sm", onclick: () => { checkpoint(); delete cur.mv; redo(); } }, "✕ Que no se mueva")
+          : h("button", { class: "btn sm", onclick: () => { const t = ctNow(); if (t == null) return; if (t <= cur.start || t >= cur.end - 0.3) { notify("Pon el cursor en un momento en que esta foto ya se ve."); return; } checkpoint(); cur.mv = { t: +t.toFixed(2), x: clamp(cur.x + (cur.x < 0.5 ? 0.3 : -0.3), 0.1, 0.9), y: cur.y, d: 0.7 }; redo(); seekOut(toOut(clipById(cur.clipId), Math.min(cur.end - 0.1, t + 0.9))); notify("➡ Ahora arrastra la foto en el video a donde quieres que se vaya. Se moverá justo en ese momento, como si la empujaras con el dedo."); } }, "➡ Que se mueva desde aquí")),
+      ...(cur.mv ? [rangeRow("Rapidez del movimiento", 1, 10, 1, Math.round(11 - (cur.mv.d || 0.7) / 0.15), "", (v) => (cur.mv.d = +((11 - v) * 0.15).toFixed(2)))] : []),
+      h("button", { class: "btn sm", onclick: () => { checkpoint(); ed.images = ed.images.filter((x) => x !== cur); ed.sel = null; redo(); } }, "🗑 Quitar esta foto"),
+    ];
+    const spd = rangeRow(free ? "Cuánto flotan" : "Velocidad", 1, 10, 1, Math.round((L.orbSpd ?? 0.1) / 0.03), "", (v) => (L.orbSpd = v * 0.03));
     const rx = rangeRow("Qué tan abierto", 15, 60, 1, Math.round((L.orbRx ?? 0.38) * 100), "%", (v) => (L.orbRx = v / 100));
     const ry = rangeRow(L.orbMode === "float" ? "Qué tan alto" : "Inclinación del círculo", 0, 45, 1, Math.round((L.orbRy ?? 0.08) * 100), "%", (v) => (L.orbRy = v / 100));
     const sz = rangeRow("Tamaño de las fotos", 40, 220, 5, Math.round((L.orbK || 1) * 100), "%", (v) => { L.orbK = v / 100; orbSync(); });
@@ -8107,13 +8152,20 @@ window.EDV_openClass = (() => {
     const back = L.orbMode === "float" ? null : h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!L.orbBack, onchange: (e) => { checkpoint(); L.orbBack = e.target.checked; if (L.orbBack) ensureBehind(); redo(); } }), " 🧍 Pasan por detrás de mí (cuando sales en cámara)");
     const frame = h("div", {}, h("span", { class: "row-head" }, "Marco"), h("div", { class: "anim-seg frame-seg" }, ...[["white", "Borde blanco"], ["round", "Redondeado"], ["polaroid", "📷 Polaroid"], ["phone", "📱 Teléfono"], ["none", "Sin marco"]].map(([v, l]) => h("button", { "aria-pressed": String(marcoOf(L) === v), onclick: async () => { checkpoint(); L.frame = v; L.round = v === "round"; if (v === "polaroid") await loadFont("caveat"); redo(); } }, l))));
     const addMore = h("label", { class: "btn sm", style: "cursor:pointer" }, "＋ Sumar más", h("input", { type: "file", accept: "image/png,image/jpeg,image/webp,video/*", multiple: "", hidden: "", onchange: async (e) => {
-      const fs = [...e.target.files]; e.target.value = ""; if (!fs.length) return; checkpoint();
+      const fs = [...e.target.files]; e.target.value = ""; if (!fs.length) return; checkpoint(); const n0 = ed.images.length;
       for (const f of fs) { const key = nid(); try {
         if (/^video\//.test(f.type)) { const im = await loadOverlayVideo(f); imgStore.set(key, im); projSaveFile(key, "vid", f); ed.images.push(Object.assign({}, L, { id: nid(), key, vid: true, from: 0, orbW0: L.orbW0, rot: 0 })); }
         else { const img = new Image(); img.src = URL.createObjectURL(f); await img.decode(); imgStore.set(key, { img, w: img.naturalWidth, h: img.naturalHeight, blob: f }); projSaveFile(key, "img", f); const it2 = Object.assign({}, L, { id: nid(), key, rot: 0 }); delete it2.vid; delete it2.from; ed.images.push(it2); }
       } catch {} }
+      if (free) { // las nuevas salen desde ahora, cada una en un lugar distinto; luego las arrastras
+        const t = ctNow() ?? L.start;
+        ed.images.slice(n0).forEach((m, i) => { m.start = +Math.min(t + i * 0.6, m.end - 1).toFixed(2); m.x = +clamp(0.2 + ((i * 0.3) % 0.6), 0.1, 0.9).toFixed(3); m.y = +clamp(0.2 + i * 0.12, 0.1, 0.8).toFixed(3); m.orbPh = +Math.random().toFixed(3); delete m.mv; });
+        redo(); return;
+      }
       orbPhases(mem(), L.orbMode !== "float"); redo(); } }));
     const del = h("button", { class: "btn sm", onclick: () => { checkpoint(); ed.images = ed.images.filter((x) => x.orbG !== L.orbG); ed.sel = null; redo(); } }, "🗑 Quitar todas");
+    if (free) return [thumbs, mode, ...perPhoto, sz, spd, h("div", { class: "btn-row", style: "margin:0;gap:6px" }, addMore, del), frame,
+      h("p", { class: "tip", style: "margin:0" }, "Arrastra cada foto en el video a donde la quieras. Si se mueve, pon el cursor después de ese momento y arrástrala a su nuevo lugar.")];
     return [thumbs, mode, spd, rx, ry, sz, h("div", { class: "btn-row", style: "margin:0;gap:6px" }, dir, addMore, del), ...(back ? [back] : []), frame,
       h("p", { class: "tip", style: "margin:0" }, "Arrastra cualquier foto en el video para mover todo el círculo. Para que duren más o menos, estira su barrita en la línea de tiempo.")];
   }
@@ -8124,7 +8176,13 @@ window.EDV_openClass = (() => {
     const list = $("photoList"); list.textContent = "";
     ed.images.forEach((it, i) => {
       if (!clipById(it.clipId) || it.link) return;
-      if (it.orbG) { if (orbLead(it) === it) list.append(itemCard("images", it, `🌀 Fotos que giran (${ed.images.filter((x) => x.orbG === it.orbG).length})`, orbBody(it))); return; }
+      if (it.orbG) {
+        if (orbLead(it) !== it) return;
+        const ms = ed.images.filter((x) => x.orbG === it.orbG), free = it.orbMode === "free";
+        const cur = free && ed.sel && ms.find((x) => x.id === ed.sel.id) || it;
+        list.append(itemCard("images", cur, free ? `✋ Fotos donde yo las pongo (${ms.length}) · foto ${ms.indexOf(cur) + 1}` : `🌀 Fotos que giran (${ms.length})`, orbBody(it, cur)));
+        return;
+      }
       const im = imgStore.get(it.key);
       const thumb = im ? h("img", { src: imThumb(im), alt: "", style: "width:54px;height:36px;object-fit:cover;border-radius:5px;border:1px solid var(--line)" }) : null;
       const body = [h("div", { style: "display:flex;gap:10px;align-items:center" }, thumb,
