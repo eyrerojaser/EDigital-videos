@@ -7687,23 +7687,35 @@ window.EDV_openClass = (() => {
       if (!it.orbG) continue;
       const L = seen.get(it.orbG); if (!L) { seen.set(it.orbG, it); continue; }
       // «Donde yo las ponga»: cada foto tiene su lugar y su momento; solo comparten tamaño y marco
-      for (const k of L.orbMode === "free" ? ["orbMode", "orbK", "orbSpd", "clipId", "frame", "round"] : ["x", "y", "orbRx", "orbRy", "orbSpd", "orbDir", "orbBack", "orbMode", "orbK", "start", "end", "clipId", "frame", "round"]) it[k] = L[k];
-      it.w = (it.orbW0 || it.w) * (L.orbK || 1);
+      for (const k of L.orbMode === "free" ? ["orbMode", "orbK", "orbSpd", "orbVar", "orbTilt", "clipId", "frame", "round"] : ["x", "y", "orbRx", "orbRy", "orbSpd", "orbDir", "orbBack", "orbMode", "orbK", "orbVar", "orbTilt", "orbDelay", "orbFrom", "start", "end", "clipId", "frame", "round"]) it[k] = L[k];
     }
-    for (const L of seen.values()) L.w = (L.orbW0 || L.w) * (L.orbK || 1);
+    // tamaño: el de todas × el de esta foto × un poquito de variedad (para que no se vean todas iguales)
+    for (const it of ed.images) if (it.orbG) it.w = +((it.orbW0 || it.w) * (it.orbK || 1) * (it.orbS || 1) * (1 + (it.orbVar || 0) * (orbRnd(it, 1) * 2 - 1))).toFixed(4);
+  }
+  const orbRnd = (it, salt) => { let x = 2166136261; for (const ch of String(it.id) + salt) { x ^= ch.charCodeAt(0); x = Math.imul(x, 16777619); } return ((x >>> 0) % 10000) / 10000; };
+  const ORB_FROM = [["mix", "🎲 Mezclado"], ["pop", "✨ Salta"], ["top", "↓ De arriba"], ["bottom", "↑ De abajo"], ["side", "↔ De los lados"]];
+  function orbEnter(it, k, sideSign) { // cómo entra cada foto
+    let f = it.orbFrom || "mix";
+    if (f === "mix") f = ["pop", "top", "side", "bottom"][Math.floor(orbRnd(it, 2) * 4)];
+    if (k >= 1) return { ox: 0, oy: 0, sm: 1 };
+    const e = 1 - Math.pow(1 - k, 3), far = 0.75 * (1 - e);
+    if (f === "pop") return { ox: 0, oy: 0, sm: 0.15 + 0.85 * backOut(k) };
+    if (f === "top") return { ox: 0, oy: -far, sm: 1 };
+    if (f === "bottom") return { ox: 0, oy: far, sm: 1 };
+    return { ox: (sideSign < 0 ? -1 : 1) * far, oy: 0, sm: 1 };
   }
   function orbitAnim(it, ct) {
     const lt = ct - it.start, ph = it.orbPh || 0, dir = it.orbDir || 1, spd = it.orbSpd ?? 0.12;
-    const kin = clamp((lt - ph * 0.6) / 0.55, 0, 1), kout = clamp((it.end - ct) / 0.45, 0, 1); // entran una tras otra
+    const kin = clamp((lt - (it.orbIdx ?? ph * 6) * (it.orbDelay ?? 0.1)) / 0.55, 0, 1), kout = clamp((it.end - ct) / 0.45, 0, 1); // entran una tras otra
     const wob = Math.sin(lt * 1.3 + ph * 7);
     let X, Y, s, depth = 1, back = false;
     if (it.orbMode === "free") {
       // sale en su momento (como si la sacaras con la mano), flota suavecito en su lugar y, si quieres, se va volando a otro
-      const k1 = clamp(lt / 0.45, 0, 1), fl = (it.orbSpd ?? 0.12) / 0.12;
-      X = 0.008 * Math.sin(lt * 1.1 * fl + ph * 6); Y = 0.012 * Math.sin(lt * 1.4 * fl + ph * 9);
+      const k1 = clamp(lt / 0.55, 0, 1), fl = (it.orbSpd ?? 0.12) / 0.12, En = orbEnter(it, k1, it.x - 0.5);
+      X = 0.008 * Math.sin(lt * 1.1 * fl + ph * 6) + En.ox; Y = 0.012 * Math.sin(lt * 1.4 * fl + ph * 9) + En.oy;
       if (it.mv && ct > it.mv.t) { const k = clamp((ct - it.mv.t) / (it.mv.d || 0.7), 0, 1), e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; X += (it.mv.x - it.x) * e; Y += (it.mv.y - it.y) * e; }
-      s = (0.15 + 0.85 * (k1 < 1 ? backOut(k1) : 1)) * (1 + 0.03 * Math.sin(lt * 1.2 + ph * 4));
-      return { a: Math.min(k1 * 1.8, kout, 1), s: Math.max(0.05, s), dx: X, dy: Y, rot: (it.rot || 0) + 3 * wob, back: false, depth: 1 };
+      s = En.sm * (1 + 0.03 * Math.sin(lt * 1.2 + ph * 4));
+      return { a: Math.min(k1 * 1.8, kout, 1), s: Math.max(0.05, s), dx: X, dy: Y, rot: (it.rot || 0) + (it.orbTilt || 0) * (orbRnd(it, 3) * 2 - 1) + 3 * wob, back: false, depth: 1 };
     }
     if (it.orbMode === "float") {
       // flotan a los lados y arriba de ti, moviéndose despacito cada una a su ritmo
@@ -7717,12 +7729,12 @@ window.EDV_openClass = (() => {
       X = (it.orbRx ?? 0.38) * Math.cos(ang); Y = (it.orbRy ?? 0.08) * sn;
       depth = (sn + 1) / 2; s = 0.62 + 0.5 * depth; back = !!it.orbBack && sn < 0;
     }
-    s *= 0.15 + 0.85 * (kin < 1 ? backOut(kin) : 1);
-    return { a: Math.min(kin * 1.6, kout, 1), s: Math.max(0.05, s), dx: X, dy: Y, rot: (it.rot || 0) + 4 * wob, back, depth };
+    const En = orbEnter(it, kin, X); s *= En.sm;
+    return { a: Math.min(kin * 1.6, kout, 1), s: Math.max(0.05, s), dx: X + En.ox, dy: Y + En.oy, rot: (it.rot || 0) + (it.orbTilt || 0) * (orbRnd(it, 3) * 2 - 1) + 4 * wob, back, depth };
   }
   // Pasa las fotos a «Donde yo las ponga»: cada una queda donde iba flotando, y salen una tras otra
   function orbToFree(ms, st, en) {
-    const vert = ed.H > ed.W, n = ms.length, cx = 0.5, cy = vert ? 0.42 : 0.45, rx = vert ? 0.37 : 0.33, ry = vert ? 0.3 : 0.34;
+    const vert = ed.H > ed.W, n = ms.length, cx = 0.5, cy = vert ? 0.42 : 0.45, rx = vert ? 0.41 : 0.35, ry = vert ? 0.33 : 0.36;
     ms.forEach((m, i) => {
       const ph = n === 1 ? 0.5 : i / (n - 1), ang = Math.PI * (0.82 + 1.36 * ph), rk = n > 4 && i % 2 ? 0.74 : 1;
       m.orbMode = "free"; m.orbPh = +ph.toFixed(3); m.orbIn = false; m.orbBack = false;
@@ -7730,7 +7742,7 @@ window.EDV_openClass = (() => {
       m.start = +Math.min(st + i * 0.6, en - 1).toFixed(2); m.end = en; delete m.mv;
     });
   }
-  function orbPhases(ms, ring) { const n = ms.length; ms.forEach((m, i) => { m.orbPh = n === 1 ? 0.5 : +(ring ? i / n : i / (n - 1)).toFixed(3); m.orbIn = !ring && n > 4 && i % 2 === 1; }); }
+  function orbPhases(ms, ring) { const n = ms.length; ms.forEach((m, i) => { m.orbIdx = i; m.orbPh = n === 1 ? 0.5 : +(ring ? i / n : i / (n - 1)).toFixed(3); m.orbIn = !ring && n > 4 && i % 2 === 1; }); }
   const orbVisible = (it, clip, ct) => it.clipId === clip.id && ct >= it.start - 0.04 && ct <= it.end;
   const orbIsBack = (it, ct) => !!it.orbG && orbitAnim(it, ct).back;
   function orbRect(it, ct) { // dónde se ve ahora (para tocarla en el video)
@@ -7767,8 +7779,8 @@ window.EDV_openClass = (() => {
       return { id: nid(), clipId: H0.clip.id, start: st, end: en, key: m.key, ...(m.vid ? { vid: true, from: 0 } : {}),
         x: 0.5, y: ring ? (vert ? 0.5 : 0.52) : (vert ? 0.42 : 0.45), w: +w.toFixed(3), orbW0: +w.toFixed(3), orbK: 1,
         frame: "white", round: false, rot: 0, anim: "orbit", orbG: g, orbPh: n === 1 ? 0.5 : +(ring ? i / n : i / (n - 1)).toFixed(3),
-        orbMode: orb.mode, orbRx: ring ? (vert ? 0.4 : 0.3) : (vert ? 0.37 : 0.33), orbRy: ring ? (vert ? 0.07 : 0.1) : (vert ? 0.3 : 0.34),
-        orbSpd: ring ? 0.1 : 0.12, orbDir: 1, orbBack: ring, label: "🌀 Gira a tu alrededor" };
+        orbMode: orb.mode, orbRx: ring ? (vert ? 0.4 : 0.3) : (vert ? 0.41 : 0.35), orbRy: ring ? (vert ? 0.07 : 0.1) : (vert ? 0.33 : 0.36),
+        orbSpd: ring ? 0.1 : 0.12, orbDir: 1, orbBack: ring, orbVar: 0.2, orbTilt: ring ? 0 : 7, orbDelay: 0.25, orbFrom: "mix", label: "🌀 Gira a tu alrededor" };
     });
     orbPhases(items, ring);
     if (orb.mode === "free") orbToFree(items, st, en);
@@ -8172,7 +8184,7 @@ window.EDV_openClass = (() => {
       if (v === "free") { orbToFree(ms, L.start, L.end); redo(); return; }
       if (L.orbMode === "free") { const st = Math.min(...ms.map((m) => m.start)), en = Math.max(...ms.map((m) => m.end)); ms.forEach((m) => { m.start = st; m.end = en; delete m.mv; }); L.x = 0.5; }
       const ring = v === "ring", vert = ed.H > ed.W, n = ms.length;
-      L.orbMode = v; L.orbBack = ring; L.orbRx = ring ? (vert ? 0.4 : 0.3) : (vert ? 0.37 : 0.33); L.orbRy = ring ? (vert ? 0.07 : 0.1) : (vert ? 0.3 : 0.34); L.y = ring ? (vert ? 0.5 : 0.52) : (vert ? 0.42 : 0.45);
+      L.orbMode = v; L.orbBack = ring; L.orbRx = ring ? (vert ? 0.4 : 0.3) : (vert ? 0.41 : 0.35); L.orbRy = ring ? (vert ? 0.07 : 0.1) : (vert ? 0.33 : 0.36); L.y = ring ? (vert ? 0.5 : 0.52) : (vert ? 0.42 : 0.45);
       orbPhases(ms, ring); if (ring) ensureBehind(); redo(); } }, l)));
     const ctNow = () => { const H0 = here(); return H0 && H0.clip.id === cur.clipId ? H0.ct : null; };
     const perPhoto = !free ? [] : [
@@ -8187,7 +8199,11 @@ window.EDV_openClass = (() => {
       h("button", { class: "btn sm", onclick: () => { checkpoint(); ed.images = ed.images.filter((x) => x !== cur); ed.sel = null; redo(); } }, "🗑 Quitar esta foto"),
     ];
     const spd = rangeRow(free ? "Cuánto flotan" : "Velocidad", 1, 10, 1, Math.round((L.orbSpd ?? 0.1) / 0.03), "", (v) => (L.orbSpd = v * 0.03));
-    const rx = rangeRow("Qué tan abierto", 15, 60, 1, Math.round((L.orbRx ?? 0.38) * 100), "%", (v) => (L.orbRx = v / 100));
+    const vari = rangeRow("Variedad de tamaños", 0, 60, 5, Math.round((L.orbVar || 0) * 100), "%", (v) => { L.orbVar = v / 100; orbSync(); });
+    const tilt = rangeRow("Inclinación de las fotos", 0, 25, 1, Math.round(L.orbTilt || 0), "°", (v) => (L.orbTilt = v));
+    const delay = rangeRow("Tiempo entre una y otra", 0, 15, 1, Math.round((L.orbDelay ?? 0.1) * 10), "", (v) => (L.orbDelay = v / 10));
+    const fromSeg = (tgt, label) => h("div", {}, h("span", { class: "row-head" }, label), h("div", { class: "anim-seg" }, ...ORB_FROM.map(([v, l]) => h("button", { "aria-pressed": String((tgt.orbFrom || "mix") === v), onclick: () => { checkpoint(); tgt.orbFrom = v; redo(); const o = toOut(clipById(tgt.clipId), Math.max(0, tgt.start - 0.2)); if (o != null) { seekOut(o).then(() => play()); setTimeout(() => { if (ed.playing && !ed.exporting) pause(); }, 1800); } } }, l))));
+    const rx = rangeRow("Separación (qué tan abierto)", 15, 60, 1, Math.round((L.orbRx ?? 0.38) * 100), "%", (v) => (L.orbRx = v / 100));
     const ry = rangeRow(L.orbMode === "float" ? "Qué tan alto" : "Inclinación del círculo", 0, 45, 1, Math.round((L.orbRy ?? 0.08) * 100), "%", (v) => (L.orbRy = v / 100));
     const sz = rangeRow("Tamaño de las fotos", 40, 220, 5, Math.round((L.orbK || 1) * 100), "%", (v) => { L.orbK = v / 100; orbSync(); });
     const dir = h("button", { class: "btn sm", onclick: () => { checkpoint(); L.orbDir = -(L.orbDir || 1); redo(); } }, (L.orbDir || 1) > 0 ? "↻ Cambiar de dirección" : "↺ Cambiar de dirección");
@@ -8206,9 +8222,13 @@ window.EDV_openClass = (() => {
       }
       orbPhases(mem(), L.orbMode !== "float"); redo(); } }));
     const del = h("button", { class: "btn sm", onclick: () => { checkpoint(); ed.images = ed.images.filter((x) => x.orbG !== L.orbG); ed.sel = null; redo(); } }, "🗑 Quitar todas");
-    if (free) return [thumbs, mode, ...perPhoto, sz, spd, h("div", { class: "btn-row", style: "margin:0;gap:6px" }, addMore, del), frame,
+    const mine = !free ? [] : [
+      rangeRow("Tamaño de esta foto", 40, 220, 5, Math.round((cur.orbS || 1) * 100), "%", (v) => { cur.orbS = v / 100; orbSync(); }),
+      rangeRow("Inclinación de esta foto", -30, 30, 1, Math.round(cur.rot || 0), "°", (v) => (cur.rot = v)),
+      fromSeg(cur, "Esta foto entra")];
+    if (free) return [thumbs, mode, ...perPhoto, ...mine, sz, vari, tilt, spd, h("div", { class: "btn-row", style: "margin:0;gap:6px" }, addMore, del), frame,
       h("p", { class: "tip", style: "margin:0" }, "Arrastra cada foto en el video a donde la quieras. Si se mueve, pon el cursor después de ese momento y arrástrala a su nuevo lugar.")];
-    return [thumbs, mode, spd, rx, ry, sz, h("div", { class: "btn-row", style: "margin:0;gap:6px" }, dir, addMore, del), ...(back ? [back] : []), frame,
+    return [thumbs, mode, spd, rx, ry, sz, vari, tilt, delay, fromSeg(L, "Cómo entran"), h("div", { class: "btn-row", style: "margin:0;gap:6px" }, dir, addMore, del), ...(back ? [back] : []), frame,
       h("p", { class: "tip", style: "margin:0" }, "Arrastra cualquier foto en el video para mover todo el círculo. Para que duren más o menos, estira su barrita en la línea de tiempo.")];
   }
   function scrBlock(it) {
