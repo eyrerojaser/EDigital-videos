@@ -976,6 +976,24 @@ kbd { font: 500 .8em var(--mono); border: 1px solid var(--line); border-bottom-w
       <div class="btn-row"><button class="btn primary" id="cfSave">🗓 Guardar en mi calendario</button></div>
     </div>
   </dialog>
+  <dialog id="pbDlg" class="phone-dlg" aria-labelledby="pbDlgTitle">
+    <div class="pd-head"><h2 id="pbDlgTitle">🌸 Enviar a PageBloom</h2><button class="icon-btn" id="pbDlgClose" aria-label="Cerrar">✕</button></div>
+    <div class="cal-form">
+      <p class="tip" style="margin:0">Tu video llega a <b>Mi material</b> en PageBloom, con tus subtítulos, listo para que tus agentes te escriban las descripciones.</p>
+      <details id="pbConn"><summary><b>Conexión con PageBloom</b> <span id="pbConnOk" style="color:var(--muted)"></span></summary>
+        <label>Dirección de PageBloom<input type="url" id="pbUrl" placeholder="https://pagebloom.netlify.app" autocomplete="off"></label>
+        <label>Clave de conexión<input type="password" id="pbKey" placeholder="pbk_…" autocomplete="off"></label>
+        <small style="color:var(--muted);display:block">En PageBloom: Mi material › 🤖 Conectar mis agentes › Crear clave (ponle de nombre «EDigital Videos»). Se guarda solo en este navegador.</small>
+        <div class="btn-row" style="margin:6px 0 0"><button class="btn sm" type="button" id="pbTest">Conectar</button></div>
+      </details>
+      <label>¿De qué negocio?<select id="pbNeg"><option value="">Sin negocio</option></select></label>
+      <label>¿Para qué es?<input type="text" id="pbNote" maxlength="300" placeholder="Reel para Instagram y YouTube"></label>
+      <div style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pbSubs" checked style="width:auto;margin:0;flex:none"><label for="pbSubs" style="display:inline;font-weight:400;margin:0">Enviar también los subtítulos (lo que dices en el video)</label></div>
+      <div id="pbRun" hidden><div class="progress"><i id="pbBar"></i></div></div>
+      <p class="tip" id="pbMsg" role="status" style="margin:0"></p>
+      <div class="btn-row"><button class="btn primary" id="pbSend">🌸 Enviar a PageBloom</button></div>
+    </div>
+  </dialog>
   <dialog id="appVidDlg" class="phone-dlg" aria-labelledby="appVidTitle">
     <div class="pd-head"><h2 id="appVidTitle">📂 Mis videos en la app</h2><button class="icon-btn" id="appVidClose" aria-label="Cerrar">✕</button></div>
     <p class="tip" style="margin:0 0 8px">Tus grabaciones y videos guardados aquí. Toca uno para usarlo; no hay que descargarlo.</p>
@@ -4319,7 +4337,7 @@ window.EDV_openClass = (() => {
     resultStampStr = "";
     // Ir directo al editor (se espera un momento para que llegue el último subtítulo)
     if ($("autoEdit").checked && !ed.open) setTimeout(() => { if (status === "done" && resultBlob && !ed.open) openEditorWithResult().then(addPendingPhoneFiles); }, 1800);
-    renderShare($("shareRes"), () => ({ blob: resultBlob, name: resultName(), vertical: recLayout === "v", duration: elapsed / 1000, onSaved: () => { downloaded = true; } }));
+    renderShare($("shareRes"), () => ({ blob: resultBlob, name: resultName(), vertical: recLayout === "v", duration: elapsed / 1000, onSaved: () => { downloaded = true; }, subs: () => resultCaps.map((c) => c.text).join(" ").trim() }));
     const mb = (resultBlob.size / 1048576).toFixed(1);
     $("resultMeta").textContent = `${fmt(elapsed)} · ${mb} MB · ${resultExt.toUpperCase()} · ${recLayout === "v" ? "Vertical 9:16" : "Horizontal"}`;
     setTimeout(() => { if (resultCaps.length) $("resultMeta").textContent += ` · ${resultCaps.length} subtítulos`; }, 1700);
@@ -8677,7 +8695,7 @@ window.EDV_openClass = (() => {
     $("expRun").hidden = true; $("expDo").hidden = false; $("expDone").hidden = false; $("expStale").hidden = true;
     try { $("expMain").scrollIntoView({ behavior: "smooth", block: "nearest" }); } catch {}
     $("expDoneTxt").textContent = `${PR ? `Tu parte está lista (de ${fmtT(PR.a)} a ${fmtT(PR.b)})` : "Tu video está listo"}: ${fmtT(outLen)} · ${(ed.exportBlob.size / 1048576).toFixed(1)} MB · ${ed.exportExt.toUpperCase()}${ed.H > ed.W ? " · vertical" : " · horizontal"}.`;
-    renderShare($("shareExp"), () => ({ blob: ed.exportBlob, name: exportName(), vertical: ed.H > ed.W, duration: outLen, onSaved: () => { ed.exportedSaved = true; } }));
+    renderShare($("shareExp"), () => ({ blob: ed.exportBlob, name: exportName(), vertical: ed.H > ed.W, duration: outLen, onSaved: () => { ed.exportedSaved = true; }, subs: () => srtText() }));
     renderExport();
     seekOut(PR ? PR.a : 0);
   }
@@ -8848,6 +8866,82 @@ window.EDV_openClass = (() => {
       how: (v) => `<ol><li>Toca <b>Agregar video</b> y elige el archivo de <b>Descargas</b> que empieza con <b>edigital</b>.</li><li>Toca <b>Siguiente</b>, escribe tu texto y toca <b>Publicar</b>.</li></ol>${v ? "Se publica como Reel." : "Si prefieres una publicación normal, ve a tu página y toca Foto/video."}` },
   ];
   const savedBlobs = new WeakSet();
+  // ---------- Enviar a PageBloom (tu panel): el video llega a «Mi material» con sus subtítulos ----------
+  const PB_KEY = "edigital-pagebloom";
+  const pbCfg = () => { try { return JSON.parse(localStorage.getItem(PB_KEY) || "{}"); } catch { return {}; } };
+  const pbBase = () => (pbCfg().url || "https://pagebloom.netlify.app").replace(/\/+$/, "");
+  let pbFile = null, pbBusy = false;
+  async function pbFetch(path, opts = {}) {
+    const c = pbCfg();
+    const r = await fetch(pbBase() + "/api/ext/" + path, { ...opts, headers: { authorization: "Bearer " + (c.key || ""), ...(opts.headers || {}) } });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { const e = new Error(j.error || ("http " + r.status)); e.status = r.status; throw e; }
+    return j;
+  }
+  async function pbConnect(quiet) {
+    const c = pbCfg();
+    if (!c.key) { $("pbConn").open = true; $("pbConnOk").textContent = ""; if (!quiet) $("pbMsg").textContent = "Primero pega tu clave de conexión de PageBloom."; return false; }
+    $("pbConnOk").textContent = "· conectando…";
+    try {
+      const d = await pbFetch("hola");
+      const sel = $("pbNeg"), keep = c.neg || "";
+      sel.textContent = "";
+      sel.append(h("option", { value: "" }, "Sin negocio"), ...d.negocios.map((n) => h("option", { value: n.id }, n.name)));
+      sel.value = d.negocios.some((n) => n.id === keep) ? keep : "";
+      $("pbConnOk").textContent = "· conectada ✓"; $("pbConn").open = false;
+      if (!quiet) $("pbMsg").textContent = "";
+      return true;
+    } catch (e) {
+      $("pbConn").open = true; $("pbConnOk").textContent = "· sin conexión";
+      $("pbMsg").textContent = e.status === 401 ? "Esa clave no funciona. Crea una nueva en PageBloom y pégala aquí." : "No pude conectar con PageBloom. Revisa la dirección y tu internet.";
+      return false;
+    }
+  }
+  function openPageBloom(f) {
+    pbFile = f;
+    const c = pbCfg();
+    $("pbUrl").value = c.url || ""; $("pbKey").value = c.key || "";
+    $("pbNote").value = ""; $("pbMsg").textContent = ""; $("pbRun").hidden = true; $("pbSend").disabled = false;
+    $("pbSubs").checked = true;
+    $("pbSubs").parentElement.hidden = !(f.subs && f.subs());
+    $("pbDlg").showModal();
+    pbConnect(true);
+  }
+  $("pbDlgClose").onclick = () => { if (!pbBusy) $("pbDlg").close(); };
+  $("pbTest").onclick = () => {
+    const url = $("pbUrl").value.trim(), key = $("pbKey").value.trim();
+    try { localStorage.setItem(PB_KEY, JSON.stringify({ ...pbCfg(), url, key })); } catch {}
+    pbConnect(false);
+  };
+  $("pbNeg").onchange = () => { try { localStorage.setItem(PB_KEY, JSON.stringify({ ...pbCfg(), neg: $("pbNeg").value })); } catch {} };
+  $("pbSend").onclick = async () => {
+    const f = pbFile; if (!f || !f.blob || pbBusy) return;
+    if (f.blob.size > 100e6) { $("pbMsg").textContent = `Tu video pesa ${(f.blob.size / 1048576).toFixed(0)} MB y PageBloom acepta hasta 100 MB. Corta una parte en el editor o guárdalo y súbelo en partes.`; return; }
+    if ($("pbConnOk").textContent.indexOf("✓") < 0 && !(await pbConnect(false))) return;
+    pbBusy = true; $("pbSend").disabled = true; $("pbRun").hidden = false; $("pbBar").style.width = "0%";
+    const CH = 4000000, n = Math.max(1, Math.ceil(f.blob.size / CH));
+    const id = ("edigital-" + Date.now().toString(36)).toLowerCase();
+    try {
+      for (let i = 0; i < n; i++) {
+        $("pbMsg").textContent = `Enviando… ${Math.round(i / n * 100)}%`;
+        let tries = 0;
+        for (;;) {
+          try { await pbFetch(`part?id=${id}&part=${i}`, { method: "POST", headers: { "content-type": "application/octet-stream" }, body: f.blob.slice(i * CH, (i + 1) * CH) }); break; }
+          catch (e) { if (++tries >= 3 || e.status === 401) throw e; await new Promise((r) => setTimeout(r, 1500 * tries)); }
+        }
+        $("pbBar").style.width = Math.round((i + 1) / n * 95) + "%";
+      }
+      $("pbMsg").textContent = "Terminando…";
+      const subs = $("pbSubs").checked && f.subs ? f.subs() : "";
+      await pbFetch("done", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, parts: n, neg: $("pbNeg").value, note: $("pbNote").value.trim(), subs, name: f.name, from: "EDigital Videos" }) });
+      $("pbBar").style.width = "100%";
+      $("pbMsg").innerHTML = "<b>¡Listo! ✓</b> Tu video ya está en <b>Mi material</b> de PageBloom. Ahora dile a tu agente: «Take my new video from PageBloom and write the descriptions for Instagram, YouTube and Facebook».";
+    } catch (e) {
+      $("pbMsg").textContent = e.status === 401 ? "Esa clave no funciona. Crea una nueva en PageBloom y pégala en «Conexión con PageBloom»." : e.message === "notvideo" ? "PageBloom no reconoció el archivo como video." : "No se pudo enviar. Revisa tu internet y toca «Enviar» otra vez.";
+      $("pbSend").disabled = false;
+    } finally { pbBusy = false; }
+  };
+
   function renderShare(box, get) {
     box.textContent = "";
     const f = get(); if (!f || !f.blob) return;
@@ -8878,7 +8972,8 @@ window.EDV_openClass = (() => {
             <li><b>Google Drive o Google Fotos:</b> súbelo en drive.google.com o photos.google.com y ábrelo desde la app en tu teléfono.</li>
             <li><b>Enlace Móvil de Windows</b> (si tienes el teléfono conectado): ${canNative ? "toca <b>↗ Compartir</b> y elige tu teléfono." : "arrastra el video a la ventana de Enlace Móvil."}</li>
           </ol>`;
-      } }, "📱 Pasarlo a mi teléfono")));
+      } }, "📱 Pasarlo a mi teléfono"),
+      h("button", { class: "btn", onclick: () => openPageBloom(f) }, "🌸 Enviar a PageBloom")));
     box.append(h("div", { class: "nets" }, ...NETS.map((n) => h("button", { class: "btn sm", title: `Descarga el video y abre ${n.name}`, onclick: () => {
       if (!savedBlobs.has(f.blob)) { saveFile(f.blob, f.name); savedBlobs.add(f.blob); if (f.onSaved) f.onSaved(); }
       window.open(n.url, "_blank", "noopener");
