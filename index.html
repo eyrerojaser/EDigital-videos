@@ -5368,7 +5368,7 @@ window.EDV_openClass = (() => {
     // (también fotos y videos pequeños marcados «Detrás de mí»)
     syncOverlayVideos(clip, ct);
     const behindTs = ed.texts.filter((t) => t.behind && t.clipId === clip.id && ct >= t.start - 0.04 && ct <= t.end && t.text.trim());
-    orbSync();
+    orbSync(); scrCt = ct;
     const behindIms = ed.images.filter((it) => (it.behind || orbIsBack(it, ct)) && it.clipId === clip.id && ct >= it.start - 0.04 && ct <= it.end)
       .sort((a, b) => (a.orbG ? orbitAnim(a, ct).depth : 0) - (b.orbG ? orbitAnim(b, ct).depth : 0));
     if (behindTs.length || behindIms.length) drawBehind(c, W, H, () => {
@@ -7808,8 +7808,50 @@ window.EDV_openClass = (() => {
     e.preventDefault();
     addPhoto(item.getAsFile());
   });
+  // ---------- 📱 Pantalla que se desliza (capturas de tu Instagram o tu app, como si la movieras con el dedo) ----------
+  let scrCt = 0;
+  const scrCache = new Map(), scrViews = new Map();
+  function scrSrc(it) {
+    const keys = [it.key, ...((it.scr && it.scr.more) || [])], ims = keys.map((k) => imgStore.get(k)).filter((m) => m && !m.vid);
+    if (!ims.length) return null;
+    const sig = keys.join("|") + ":" + ims.length; if (scrCache.has(sig)) return scrCache.get(sig);
+    const w0 = Math.min(1242, ims[0].w), hs = ims.map((m) => Math.round(m.h * w0 / m.w));
+    const cv = document.createElement("canvas"); cv.width = w0; cv.height = Math.min(16000, hs.reduce((a, b) => a + b, 0));
+    const c = cv.getContext("2d"); let y = 0; ims.forEach((m, i) => { c.drawImage(m.img, 0, y, w0, hs[i]); y += hs[i]; });
+    const ar0 = ims[0].h / ims[0].w; // si es una captura del tamaño de la pantalla, cada deslizada pasa a la siguiente captura
+    const vh = Math.min(cv.height, ar0 > 1.6 && ar0 < 2.4 ? hs[0] : Math.round(w0 * 19.5 / 9));
+    const o = { cv, w: w0, h: cv.height, vh }; scrCache.set(sig, o); return o;
+  }
+  function scrPos(it, ct) { // dónde va la pantalla ahora y si el dedito está deslizando
+    const S = scrSrc(it); if (!S) return null;
+    const max = Math.max(0, S.h - S.vh), amt = (it.scr.amt ?? 1) * S.vh, steps = [...(it.scr.steps || [])].sort((a, b) => a.t - b.t);
+    let off = 0, dot = null;
+    for (const st of steps) {
+      const to = st.top ? 0 : clamp(off + amt, 0, max), k = clamp((ct - st.t) / 0.65, 0, 1);
+      if (ct < st.t) { if (ct > st.t - 0.25 && !st.top) dot = { p: 0, f: (ct - (st.t - 0.25)) / 0.25 }; break; }
+      const e = 1 - Math.pow(1 - k, 3);
+      if (k < 1) { if (!st.top) dot = { p: e, f: 1 - Math.max(0, (k - 0.7) / 0.3) }; off = off + (to - off) * e; break; }
+      off = to;
+    }
+    return { S, off, dot };
+  }
+  function scrView(it) {
+    const P = scrPos(it, scrCt); if (!P) return null;
+    const { S } = P, k = Math.min(1, 900 / S.w), cw = Math.round(S.w * k), ch = Math.round(S.vh * k);
+    let cv = scrViews.get(it.id); if (!cv) { cv = document.createElement("canvas"); scrViews.set(it.id, cv); }
+    if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; }
+    const c = cv.getContext("2d"); c.clearRect(0, 0, cw, ch);
+    c.drawImage(S.cv, 0, Math.round(P.off), S.w, S.vh, 0, 0, cw, ch);
+    if (P.dot && it.scr.dot !== false) { // el dedito que desliza
+      const y = ch * (0.74 - 0.42 * P.dot.p), r = cw * 0.07;
+      c.save(); c.globalAlpha = clamp(P.dot.f, 0, 1);
+      c.fillStyle = "rgba(255,255,255,.62)"; c.strokeStyle = "rgba(60,40,50,.28)"; c.lineWidth = r * 0.12;
+      c.beginPath(); c.arc(cw * 0.58, y, r, 0, Math.PI * 2); c.fill(); c.stroke(); c.restore();
+    }
+    return { img: cv, w: cw, h: ch };
+  }
   function photoRect(it, W, H) {
-    const im = imgStore.get(it.key); if (!im) return null;
+    const im = it.scr ? scrView(it) || imgStore.get(it.key) : imgStore.get(it.key); if (!im) return null;
     if (it.full) { const k = Math.max(W / im.w, H / im.h), w = im.w * k, hh = im.h * k; return { im, x: (W - w) / 2, y: (H - hh) / 2, w, h: hh }; }
     const w = it.w * W, hh = w * im.h / im.w;
     return { im, x: it.x * W - w / 2, y: it.y * H - hh / 2, w, h: hh };
@@ -8169,6 +8211,39 @@ window.EDV_openClass = (() => {
     return [thumbs, mode, spd, rx, ry, sz, h("div", { class: "btn-row", style: "margin:0;gap:6px" }, dir, addMore, del), ...(back ? [back] : []), frame,
       h("p", { class: "tip", style: "margin:0" }, "Arrastra cualquier foto en el video para mover todo el círculo. Para que duren más o menos, estira su barrita en la línea de tiempo.")];
   }
+  function scrBlock(it) {
+    const redo = () => { ed.dirty = true; checkpoint(); renderAll(); drawEditor(); };
+    const ctNow = () => { const H0 = here(); return H0 && H0.clip.id === it.clipId ? H0.ct : null; };
+    const on = h("label", { class: "check", title: "Para capturas de tu Instagram o de tu app: se ve dentro de un teléfono y se desliza como si la movieras con el dedo" },
+      h("input", { type: "checkbox", checked: !!it.scr, onchange: (e) => {
+        checkpoint();
+        if (e.target.checked) { it.scr = { steps: [], more: [], amt: 1, dot: true }; it.frame = "phone"; it.round = false; const S = scrSrc(it); if (S) { const hh = ed.H * (ed.H > ed.W ? 0.62 : 0.82); it.w = +clamp(hh * S.w / S.vh / ed.W, 0.1, 0.95).toFixed(3); } }
+        else { delete it.scr; }
+        redo();
+      } }), " 📱 Que se deslice como una pantalla de verdad");
+    if (!it.scr) return h("div", {}, on);
+    const n = (it.scr.steps || []).length, more = (it.scr.more || []).length;
+    const addCap = h("label", { class: "btn sm", style: "cursor:pointer", title: "Toma varias capturas bajando en tu Instagram o tu app y súbelas en orden: cada deslizada pasa a la siguiente" }, `＋ Agregar capturas debajo${more ? ` (${more})` : ""}`,
+      h("input", { type: "file", accept: "image/png,image/jpeg,image/webp", multiple: "", hidden: "", onchange: async (e) => {
+        const fs = [...e.target.files]; e.target.value = ""; if (!fs.length) return; checkpoint();
+        for (const f of fs) { try { const key = nid(), img = new Image(); img.src = URL.createObjectURL(f); await img.decode(); imgStore.set(key, { img, w: img.naturalWidth, h: img.naturalHeight, blob: f }); projSaveFile(key, "img", f); it.scr.more = [...(it.scr.more || []), key]; } catch {} }
+        redo(); notify(`✓ Listo: ahora tu pantalla tiene ${1 + it.scr.more.length} capturas. Pon el cursor rojo donde haces el gesto y toca «👆 Deslizar aquí».`);
+      } }));
+    const swipe = h("button", { class: "btn sm primary", onclick: () => {
+      const t = ctNow(); if (t == null) return;
+      if (t < it.start || t > it.end - 0.3) { notify("Pon el cursor rojo en un momento en que esta pantalla se ve."); return; }
+      checkpoint(); it.scr.steps = [...(it.scr.steps || []).filter((x) => Math.abs(x.t - t) > 0.3), { t: +t.toFixed(2) }]; redo();
+      const o = toOut(clipById(it.clipId), Math.max(it.start, t - 0.4)); if (o != null) { seekOut(o).then(() => play()); setTimeout(() => { if (ed.playing && !ed.exporting) pause(); }, 1600); }
+    } }, "👆 Deslizar aquí");
+    const top = h("button", { class: "btn sm", onclick: () => { const t = ctNow(); if (t == null) return; checkpoint(); it.scr.steps = [...(it.scr.steps || []).filter((x) => Math.abs(x.t - t) > 0.3), { t: +t.toFixed(2), top: true }]; redo(); } }, "⬆ Volver arriba aquí");
+    const clear = n ? h("button", { class: "btn sm", onclick: () => { checkpoint(); it.scr.steps = []; redo(); } }, `↺ Quitar las ${n} deslizadas`) : null;
+    const amt = rangeRow("Cuánto baja cada vez", 20, 100, 5, Math.round((it.scr.amt ?? 1) * 100), "%", (v) => (it.scr.amt = v / 100));
+    const dot = h("label", { class: "check" }, h("input", { type: "checkbox", checked: it.scr.dot !== false, onchange: (e) => { it.scr.dot = e.target.checked; redo(); } }), " 👆 Que se vea el dedito deslizando");
+    return h("div", { style: "display:flex;flex-direction:column;gap:6px;padding:8px;border:1px dashed var(--line);border-radius:10px" }, on,
+      h("p", { class: "tip", style: "margin:0" }, n ? `Tiene ${n} deslizada${n > 1 ? "s" : ""}. Dale ▶ para verla moverse.` : "Pon el cursor rojo en el momento en que haces el gesto con el dedo y toca «👆 Deslizar aquí». Repite en cada gesto."),
+      h("div", { class: "btn-row", style: "margin:0;gap:6px;flex-wrap:wrap" }, swipe, top, addCap, clear), amt, dot,
+      h("p", { class: "tip", style: "margin:0" }, "Para que baje mucho: usa una captura larga (de página completa) o agrega varias capturas tomadas bajando en tu Instagram."));
+  }
   let libShown = false;
   function renderPhotos() {
     renderGfx();
@@ -8210,6 +8285,7 @@ window.EDV_openClass = (() => {
             h("button", { class: "btn sm", onclick: () => place("bottom") }, "⬇ Abajo, a lo ancho"),
             h("button", { class: "btn sm", onclick: () => place("side") }, "➡ Al lado"))));
       }
+      if (!it.gfx && !it.full && im && !im.vid) body.push(scrBlock(it));
       if (!it.gfx && !it.full) {
         body.push(h("div", {}, h("span", { class: "row-head" }, "Marco"),
           h("div", { class: "anim-seg frame-seg" }, ...FRAMES.map(([v, l]) => h("button", { "aria-pressed": String(marcoOf(it) === v),
@@ -8750,7 +8826,7 @@ window.EDV_openClass = (() => {
       id, name: proj.name || projDefaultName(), updated: Date.now(), dur: total, fmt: ed.fmt, kind: proj.kind || "video",
       state: hist.last || snapState(), uid,
       clips: ed.clips.map((c) => ({ id: c.id, srcId: c.srcId || null, name: c.name, lang: c.lang, layers: !!c.layers })),
-      imgs: [...new Set(ed.images.map((it) => it.key))],
+      imgs: [...new Set(ed.images.flatMap((it) => [it.key, ...((it.scr && it.scr.more) || [])]))],
     };
     const old = await idb("projects", "readonly", (st) => st.get(id)).catch(() => null);
     rec.created = (old && old.created) || Date.now();
