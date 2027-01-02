@@ -8245,9 +8245,9 @@ window.EDV_openClass = (() => {
     for (const g of gs) {
       if (ct < g.t - 0.3) break;
       const D = g.d || 0.55, to = { ...st };
-      if (g.type === "swl") to.dx -= 0.3; else if (g.type === "swr") to.dx += 0.3;
-      else if (g.type === "up") to.dy -= 0.2; else if (g.type === "down") to.dy += 0.2;
-      else if (g.type === "zin") to.s *= 1.35; else if (g.type === "zout") to.s /= 1.35;
+      // deslizar, subir y bajar: la ventana sigue al dedito un poquito y regresa a su lugar (como una pantalla de verdad)
+      const bump = { swl: [-0.12, 0], swr: [0.12, 0], up: [0, -0.08], down: [0, 0.08] }[g.type];
+      if (g.type === "zin") to.s *= 1.35; else if (g.type === "zout") to.s /= 1.35;
       else if (g.type === "drag") { to.dx = g.tx ?? st.dx; to.dy = g.ty ?? st.dy; }
       const path = { tap: [[g.x ?? 0.5, g.y ?? 0.55], [g.x ?? 0.5, g.y ?? 0.55]], swl: [[0.75, 0.55], [0.25, 0.55]], swr: [[0.25, 0.55], [0.75, 0.55]], up: [[0.5, 0.75], [0.5, 0.3]], down: [[0.5, 0.3], [0.5, 0.75]], drag: [[0.5, 0.5], [0.5, 0.5]] }[g.type];
       if (ct < g.t) { // el dedito llega
@@ -8263,6 +8263,7 @@ window.EDV_openClass = (() => {
         if (g.type === "zin" || g.type === "zout") { const d0 = g.type === "zin" ? 0.08 : 0.26, d1 = g.type === "zin" ? 0.26 : 0.08, d = d0 + (d1 - d0) * e; fingers.push({ x: 0.5 - d, y: 0.5 + d * 0.6, a: fa }, { x: 0.5 + d, y: 0.5 - d * 0.6, a: fa }); }
         else fingers.push({ x: path[0][0] + (path[1][0] - path[0][0]) * e, y: path[0][1] + (path[1][1] - path[0][1]) * e, a: fa, press: g.type === "tap" });
         st.dx += (to.dx - st.dx) * e; st.dy += (to.dy - st.dy) * e; st.s += (to.s - st.s) * e;
+        if (bump) { const b = Math.sin(Math.PI * k) * (k < 0.5 ? 1 : 1 - 0.15 * Math.sin(Math.PI * (k - 0.5) * 2)); st.dx += bump[0] * b; st.dy += bump[1] * b; }
         if (g.type === "tap") continue;
         break;
       }
@@ -8507,7 +8508,7 @@ window.EDV_openClass = (() => {
       })) : null,
       gs.length ? h("label", { class: "check", title: "Si en tu video ya se ve tu mano haciendo el gesto, puedes esconder los deditos dibujados" }, h("input", { type: "checkbox", checked: it.gestDots !== false, onchange: (e) => { checkpoint(); it.gestDots = e.target.checked; redo(); } }), " 👆 Mostrar los deditos y las ondas (quítalo si ya se ve tu mano)") : null,
       gs.length ? rangeRow("Rapidez de los gestos", 1, 10, 1, Math.round(11 - (gs[0].d || 0.55) / 0.1), "", (v) => (it.gest || []).forEach((g) => (g.d = +((11 - v) * 0.1).toFixed(2)))) : null,
-      h("p", { class: "tip", style: "margin:0" }, it.scr ? "En una pantalla que se desliza, ☝ Subir pasa a la siguiente captura y 👇 Bajar vuelve arriba." : "☝ Subir y 👇 Bajar mueven la ventana. Para que el contenido baje como un Instagram, usa una captura con «📱 Que se deslice»."));
+      h("p", { class: "tip", style: "margin:0" }, it.scr ? "En una pantalla que se desliza, ☝ Subir pasa a la siguiente captura y 👇 Bajar vuelve arriba." : "Deslizar, Subir y Bajar mueven la ventana un poquito con el dedito y regresa a su lugar. 🤏 Agrandar la deja grande hasta que pongas 🤏 Achicar. ✋ Arrastrar la lleva a otro lugar y ahí se queda. Para que el contenido baje como un Instagram, usa una captura con «📱 Que se deslice»."));
     gest._grp = "gest";
     return [look, gest];
   }
