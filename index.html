@@ -837,6 +837,7 @@ kbd { font: 500 .8em var(--mono); border: 1px solid var(--line); border-bottom-w
 .card-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 0 6px; }
 .card-tabs button { border: 1px solid var(--line); background: transparent; padding: 4px 10px; border-radius: 999px; font: inherit; font-size: .8em; cursor: pointer; color: inherit; }
 .card-tabs button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.ed-tl .mk .gmk { pointer-events: auto; position: absolute; top: 2px; transform: translateX(-50%); height: 18px; min-width: 18px; padding: 0 2px; border-radius: 999px; background: #fff; border: 1.5px solid var(--accent); font-size: 11px; line-height: 15px; text-align: center; cursor: ew-resize; z-index: 3; box-sizing: border-box; touch-action: none; }
 </style>
 </head>
 <body>
@@ -6016,7 +6017,16 @@ window.EDV_openClass = (() => {
     const m = Math.floor(t / 60), sec = t - m * 60;
     return `${m}:${(step < 1 ? sec.toFixed(1) : Math.round(sec).toString()).padStart(step < 1 ? 4 : 2, "0")}`;
   }
+  const tlGM = new Map(); let tlGSeq = 0;
+  function gestMarks(it) {
+    const out = [];
+    for (const g of it.gest || []) { const l = GEST[g.type] || "Gesto"; out.push({ obj: g, ic: l.split(" ")[0], lbl: l }); }
+    for (const st of (it.scr && it.scr.steps) || []) out.push({ obj: st, ic: st.top ? "⬆" : "☝", lbl: st.top ? "Volver arriba" : "Deslizar la pantalla" });
+    if (it.mv) out.push({ obj: it.mv, ic: "➡", lbl: "Se mueve a otro lugar" });
+    return out;
+  }
   function renderTimeline() {
+    tlGM.clear();
     updatePps();
     tlIn.querySelectorAll(":scope > :not(canvas)").forEach((el) => el.remove());
     if (!total) { drawFilm(); updateTimeUI(); updateTlTools(); return; }
@@ -6062,6 +6072,12 @@ window.EDV_openClass = (() => {
         if (im) el.append(h("img", { src: imThumb(im), alt: "" }));
         el.append(h("span", {}, barLabel(x.k, x.it)));
       }
+      // los gestos y movimientos de esta foto o video se ven como puntitos en su barra (se pueden arrastrar)
+      if (x.k === "images") for (const gm of gestMarks(x.it)) {
+        const o = toOut(x.c, gm.obj.t); if (o == null) continue;
+        const gid = "g" + (++tlGSeq); tlGM.set(gid, { it: x.it, obj: gm.obj, c: x.c });
+        el.append(h("span", { class: "gmk", "data-g": gid, title: `${gm.lbl} · ${fmtT(o)} · Toca para ir ahí; arrastra para cambiar el momento`, style: `left:${(o - x.a) * tls.pps}px` }, gm.ic));
+      }
       tlIn.append(el);
     });
     const rows = Math.max(1, rowEnd.length);
@@ -6106,6 +6122,10 @@ window.EDV_openClass = (() => {
   tlScroll.addEventListener("pointerdown", (e) => {
     if (ed.exporting || !total || e.button > 0) return;
     if (e.clientY - tlScroll.getBoundingClientRect().top > tlScroll.clientHeight) return; // barra de desplazamiento
+    const gmEl = e.target.closest(".gmk");
+    if (gmEl && tlGM.has(gmEl.dataset.g)) { // un gesto en la línea de tiempo
+      tlScroll.setPointerCapture(e.pointerId); tls.gm = { ...tlGM.get(gmEl.dataset.g), x0: e.clientX, moved: false }; e.preventDefault(); return;
+    }
     const edge = e.target.closest(".hd"), segEl = e.target.closest(".seg-b"), mk = e.target.closest(".mk");
     // Con el dedo: deslizar sobre las miniaturas mueve la línea de tiempo; un toque elige la parte y lleva el cursor.
     // Para recorrer el video con el dedo se usa la regla de arriba (los números).
@@ -6122,11 +6142,23 @@ window.EDV_openClass = (() => {
   });
   tlScroll.addEventListener("pointermove", (e) => {
     if (tls.tap && Math.hypot(e.clientX - tls.tap.x, e.clientY - tls.tap.y) > 10) tls.tap = null;
+    if (tls.gm) {
+      const G = tls.gm; if (!G.moved && Math.abs(e.clientX - G.x0) < 4) return;
+      if (!G.moved) { checkpoint(); G.moved = true; }
+      G.obj.t = +clamp(fromOut(G.c, tlTime(e)), G.it.start + 0.05, G.it.end - 0.1).toFixed(2); ed.dirty = true;
+      renderTimeline(); drawEditor(); return;
+    }
     if (tls.trim) moveTrim(e);
     else if (tls.item) moveItemDrag(e);
     else if (tls.scrub) seekOut(tlTime(e));
   });
   const tlUp = (e) => {
+    if (tls.gm) {
+      const G = tls.gm; tls.gm = null;
+      if (G.moved) { checkpoint(); renderAll(); }
+      else { const o = toOut(G.c, G.obj.t); selectItem("images", G.it.id); if (o != null) seekOut(Math.max(0, o - 0.4)); }
+      return;
+    }
     if (tls.tap && e && e.type === "pointerup") {
       const T = tls.tap; tls.tap = null;
       if (T.i >= 0 && segs[T.i]) selectSeg(segs[T.i]);
@@ -7241,6 +7273,13 @@ window.EDV_openClass = (() => {
   // Tarjetas tipo acordeón: solo la que estás editando se abre; las demás quedan en una línea.
   // Lo menos usado (girar, cómo entra y sale) va dentro de «Más opciones».
   let moreOpen = false; try { moreOpen = localStorage.getItem("edigital-more") === "1"; } catch {}
+  // el momento del cursor rojo en el video de esta foto (aunque haya cortes o varios videos)
+  function ctFor(it) {
+    const H0 = here(); if (H0 && H0.clip.id === it.clipId) return H0.ct;
+    const c = clipById(it.clipId); if (!c) return null;
+    const t = fromOut(c, ed.t), o = toOut(c, t);
+    return o != null && Math.abs(o - ed.t) < 0.25 ? t : null;
+  }
   const cardTab = {}, CARD_TABS = { base: "📐 Básico", marco: "🖼 Marco", mov: "🎬 Movimiento", fx: "🪟 Efectos", gest: "👆 Gestos" };
   function itemCard(kind, it, title, body) {
     const clip = clipById(it.clipId);
@@ -8324,7 +8363,7 @@ window.EDV_openClass = (() => {
       c.save(); c.globalAlpha *= fx.opac ?? 1; drawWin(c, it, r, base); c.restore();
       fxShine(c, path, r, fx.glass || 0);
     }
-    if (G) drawFingers(c, G, r, base);
+    if (G && it.gestDots !== false) drawFingers(c, G, r, base);
     c.restore();
   }
   function rectNow(it, ct) { // dónde se ve la ventana ahora (con sus gestos)
@@ -8379,7 +8418,7 @@ window.EDV_openClass = (() => {
       const ring = v === "ring", vert = ed.H > ed.W, n = ms.length;
       L.orbMode = v; L.orbBack = ring; L.orbRx = ring ? (vert ? 0.4 : 0.3) : (vert ? 0.41 : 0.35); L.orbRy = ring ? (vert ? 0.07 : 0.1) : (vert ? 0.33 : 0.36); L.y = ring ? (vert ? 0.5 : 0.52) : (vert ? 0.42 : 0.45);
       orbPhases(ms, ring); if (ring) ensureBehind(); redo(); } }, l)));
-    const ctNow = () => { const H0 = here(); return H0 && H0.clip.id === cur.clipId ? H0.ct : null; };
+    const ctNow = () => ctFor(cur);
     const perPhoto = !free ? [] : [
       h("p", { class: "tip", style: "margin:0" }, "Toca una fotito de arriba para elegirla, o tócala en el video. Pon el cursor rojo en el momento en que haces el gesto con la mano y usa estos botones:"),
       h("div", { class: "btn-row", style: "margin:0;gap:6px;flex-wrap:wrap" },
@@ -8428,7 +8467,7 @@ window.EDV_openClass = (() => {
   function fxBlocks(it) {
     const redo = () => { ed.dirty = true; checkpoint(); renderAll(); drawEditor(); };
     const fx = () => (it.fx = it.fx || { opac: 1, glass: 0, glow: 0, glowCol: "#F2A7C8", ry: 0, rx: 0 });
-    const ctNow = () => { const H0 = here(); return H0 && H0.clip.id === it.clipId ? H0.ct : null; };
+    const ctNow = () => ctFor(it);
     const F = it.fx || {};
     const look = h("div", { style: "display:flex;flex-direction:column;gap:6px" }, h("span", { class: "row-head" }, "🪟 Pantalla flotante: cristal, brillo y 3D"),
       h("div", { class: "btn-row", style: "margin:0;gap:6px;flex-wrap:wrap" },
@@ -8466,6 +8505,7 @@ window.EDV_openClass = (() => {
           h("span", { style: "flex:1" }, `${o == null ? "" : fmtT(o)} · ${GEST[g.type] || g.type}`),
           h("button", { class: "icon-btn", title: "Quitar", onclick: () => { checkpoint(); it.gest = (it.gest || []).filter((x) => x !== g); redo(); } }, "✕"));
       })) : null,
+      gs.length ? h("label", { class: "check", title: "Si en tu video ya se ve tu mano haciendo el gesto, puedes esconder los deditos dibujados" }, h("input", { type: "checkbox", checked: it.gestDots !== false, onchange: (e) => { checkpoint(); it.gestDots = e.target.checked; redo(); } }), " 👆 Mostrar los deditos y las ondas (quítalo si ya se ve tu mano)") : null,
       gs.length ? rangeRow("Rapidez de los gestos", 1, 10, 1, Math.round(11 - (gs[0].d || 0.55) / 0.1), "", (v) => (it.gest || []).forEach((g) => (g.d = +((11 - v) * 0.1).toFixed(2)))) : null,
       h("p", { class: "tip", style: "margin:0" }, it.scr ? "En una pantalla que se desliza, ☝ Subir pasa a la siguiente captura y 👇 Bajar vuelve arriba." : "☝ Subir y 👇 Bajar mueven la ventana. Para que el contenido baje como un Instagram, usa una captura con «📱 Que se deslice»."));
     gest._grp = "gest";
@@ -8473,7 +8513,7 @@ window.EDV_openClass = (() => {
   }
   function scrBlock(it) {
     const redo = () => { ed.dirty = true; checkpoint(); renderAll(); drawEditor(); };
-    const ctNow = () => { const H0 = here(); return H0 && H0.clip.id === it.clipId ? H0.ct : null; };
+    const ctNow = () => ctFor(it);
     const on = h("label", { class: "check", title: "Para capturas de tu Instagram o de tu app: se ve dentro de un teléfono y se desliza como si la movieras con el dedo" },
       h("input", { type: "checkbox", checked: !!it.scr, onchange: (e) => {
         checkpoint();
