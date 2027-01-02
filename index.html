@@ -1215,6 +1215,7 @@ kbd { font: 500 .8em var(--mono); border: 1px solid var(--line); border-bottom-w
           <button class="icon-btn" id="edDelSeg" title="Eliminar el pedazo marcado (tecla Supr)">✕ Eliminar</button>
           <button class="icon-btn" id="edJoinSeg" title="Juntar la parte seleccionada con la siguiente" aria-label="Juntar" disabled>⇔<span class="lbl"> Juntar</span></button>
           <span class="grow"></span>
+          <button class="icon-btn" id="edTlRows" title="Ver todas las filas de la línea de tiempo (el video se achica un poquito)" hidden>⬍ <span id="edTlRowsTxt">Ver todas las filas</span></button>
           <button class="icon-btn" id="edZoomOut" title="Alejar la línea de tiempo" aria-label="Alejar la línea de tiempo">−</button>
           <button class="icon-btn" id="edZoomFit" title="Ver todo el video">Ver todo</button>
           <button class="icon-btn" id="edZoomIn" title="Acercar la línea de tiempo" aria-label="Acercar la línea de tiempo">+</button>
@@ -4578,7 +4579,8 @@ window.EDV_openClass = (() => {
   // Al exportar se dibuja al tamaño completo del video.
   let tlRows = 0;
   // alto de la línea de tiempo: regla + miniaturas (75), una fila por cada pista (máximo 2 a la vista) y la barra de desplazamiento
-  const tlWantH = () => 75 + Math.min(Math.max(tlRows, 0), 2) * 26 + 12;
+  let tlBig = false; try { tlBig = localStorage.getItem("edigital-tlbig") === "1"; } catch {}
+  const tlWantH = () => 75 + Math.min(Math.max(tlRows, 0), tlBig ? 8 : 2) * 26 + 12;
   function sizeEdCanvas() {
     const stCs = getComputedStyle(edCanvas.parentElement);
     const cw = ($("editor").clientWidth || edCanvas.parentElement.clientWidth) - parseFloat(stCs.paddingLeft) - parseFloat(stCs.paddingRight); // ancho disponible menos el margen de la caja negra
@@ -6002,6 +6004,7 @@ window.EDV_openClass = (() => {
     const i = segs.indexOf(s), n = segs[i + 1];
     return !!(s && n && n.clip === s.clip && Math.abs(n.a - s.b) < 0.01);
   }
+  $("edTlRows").onclick = () => { tlBig = !tlBig; try { localStorage.setItem("edigital-tlbig", tlBig ? "1" : "0"); } catch {} renderTimeline(); requestAnimationFrame(sizeEdCanvas); };
   function updateTlTools() {
     const s = selSeg();
     $("edUndo").disabled = !hist.undo.length && !hist.timer;
@@ -6085,7 +6088,10 @@ window.EDV_openClass = (() => {
     // con muchas cosas encimadas, la línea de tiempo baja con su propia barra (no empuja la página)
     const prevRows = tlRows; tlRows = rowEnd.length;
     tlScroll.style.height = tlWantH() + "px";
-    tlScroll.style.overflowY = rows > 2 ? "auto" : "hidden";
+    tlScroll.style.overflowY = rows > (tlBig ? 8 : 2) ? "auto" : "hidden";
+    // con más de 2 filas: botón para verlas todas (o volver a lo compacto)
+    $("edTlRows").hidden = rows <= 2 && !tlBig;
+    $("edTlRowsTxt").textContent = tlBig ? "Menos filas" : `Ver todas las filas (${rows})`;
     if (prevRows !== tlRows && ed.open) requestAnimationFrame(sizeEdCanvas);
     if (ed.tab === "cut" && ed.cutA && ed.cutB && ed.cutA.clip === ed.cutB.clip) {
       const a = toOut(ed.cutA.clip, Math.min(ed.cutA.ct, ed.cutB.ct)), b = toOut(ed.cutA.clip, Math.max(ed.cutA.ct, ed.cutB.ct));
@@ -7294,7 +7300,7 @@ window.EDV_openClass = (() => {
     }
     if (body.some((e) => e && e._grp)) {
       // tarjeta por pestañas: así no hay que bajar y subir tanto
-      const order = [...new Set(body.filter(Boolean).map((e) => e._grp || "base"))];
+      const have = new Set(body.filter(Boolean).map((e) => e._grp || "base")), order = [...Object.keys(CARD_TABS).filter((g) => have.has(g)), ...[...have].filter((g) => !CARD_TABS[g])];
       const cur = order.includes(cardTab[kind]) ? cardTab[kind] : order[0];
       const tabs = h("div", { class: "card-tabs", role: "tablist" }, ...order.map((g) => h("button", { "aria-pressed": String(g === cur), onclick: (e) => { e.stopPropagation(); cardTab[kind] = g; renderAll(); } }, CARD_TABS[g] || g)));
       const card = h("div", { class: "item on" }, head, tabs, ...body.filter((e) => e && (e._grp || "base") === cur), timeRows(it, clip, kind === "reels" ? 120 : 20),
