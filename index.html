@@ -8933,7 +8933,7 @@ window.EDV_openClass = (() => {
       }
       $("pbMsg").textContent = "Terminando…";
       const subs = $("pbSubs").checked && f.subs ? f.subs() : "";
-      await pbFetch("done", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, parts: n, neg: $("pbNeg").value, note: $("pbNote").value.trim(), subs, name: f.name, from: "EDigital Videos" }) });
+      await pbFetch("done", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, parts: n, neg: $("pbNeg").value, note: $("pbNote").value.trim(), subs, name: f.name, from: "EDigital Videos", fmt: f.vertical ? "vertical" : "horizontal" }) });
       $("pbBar").style.width = "100%";
       $("pbMsg").innerHTML = "<b>¡Listo! ✓</b> Tu video ya está en <b>Mi material</b> de PageBloom. Ahora dile a tu agente: «Take my new video from PageBloom and write the descriptions for Instagram, YouTube and Facebook».";
     } catch (e) {
